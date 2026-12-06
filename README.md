@@ -65,6 +65,12 @@ Track findings with priority, status, ownership, due dates, overdue detection, a
   <img src="docs/screenshots/remediation.svg" alt="Remediation Tracker" width="750"/>
 </p>
 
+### Demo data
+
+Demo data: the results shown here are hardcoded samples that only show how the tool works. Every brand, domain and organisation in them is fictional. This applies to the screenshots above; the running tool starts empty and shows only the engagements you enter.
+
+بيانات تجريبية: النتائج المعروضة هنا عينات ثابتة مضمّنة في الشيفرة لتوضيح طريقة عمل الأداة فقط، وكل العلامات التجارية والنطاقات والجهات الواردة فيها وهمية.
+
 ---
 
 ## Features

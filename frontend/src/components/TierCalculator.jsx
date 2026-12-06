@@ -8,7 +8,7 @@ const TIER_INFO = {
     color: '#ef4444',
     freq: 'Annual CORF Assessment by CBK',
     desc: 'Systemically significant entities — major domestic banks (D-SIBs), large foreign bank branches, and Financial Market Infrastructures (FMIs) operating national payment, clearing, or settlement systems. Subject to frequent and detailed CBK oversight.',
-    examples: 'Large Kuwaiti banks (D-SIBs), KNET, CBK-designated FMIs',
+    examples: 'Large Kuwaiti banks (D-SIBs), the national card switch, CBK-designated FMIs',
   },
   2: {
     label: 'Tier 2 — Medium-Impact',
