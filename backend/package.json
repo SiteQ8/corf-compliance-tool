@@ -1,7 +1,7 @@
 {
   "name": "corf-compliance-tool-backend",
   "version": "1.0.0",
-  "description": "CBK CORF Compliance Tool — Backend API (Node.js + Express + SQLite)",
+  "description": "The API and the database of the CORF Compliance Tool",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -1,303 +1,171 @@
+<!-- logo -->
 <p align="center">
-  <img src="docs/screenshots/banner.svg" alt="CORF Compliance Tool Banner" width="800"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="about/logo-dark.svg">
+    <img src="about/logo.svg" height="84" alt="CORF Compliance Tool">
+  </picture>
 </p>
+<!-- /logo -->
 
-<p align="center">
-  <a href="#-quick-start"><img src="https://img.shields.io/badge/version-1.0.0-c8a84b?style=flat-square" alt="Version"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-gold?style=flat-square" alt="License"/></a>
-  <a href="#"><img src="https://img.shields.io/badge/CORF-v1.0%20Dec%202025-blue?style=flat-square" alt="Framework"/></a>
-  <a href="#"><img src="https://img.shields.io/badge/stack-React%20+%20Node%20+%20SQLite-green?style=flat-square" alt="Stack"/></a>
-  <a href="https://github.com/SiteQ8/corf-compliance-tool/stargazers"><img src="https://img.shields.io/github/stars/SiteQ8/corf-compliance-tool?style=flat-square&color=gold" alt="Stars"/></a>
-  <a href="https://github.com/SiteQ8/corf-compliance-tool/issues"><img src="https://img.shields.io/github/issues/SiteQ8/corf-compliance-tool?style=flat-square" alt="Issues"/></a>
-  <a href="#"><img src="https://img.shields.io/badge/Docker-ready-06b6d4?style=flat-square&logo=docker&logoColor=white" alt="Docker"/></a>
-  <a href="#"><img src="https://img.shields.io/badge/Kuwait%20🇰🇼-Community-007A3D?style=flat-square" alt="Kuwait"/></a>
-</p>
+# CORF Compliance Tool
 
-<p align="center">
-  <a href="#-features">Features</a> •
-  <a href="#-screenshots">Screenshots</a> •
-  <a href="#-quick-start">Quick Start</a> •
-  <a href="#-api-reference">API</a> •
-  <a href="#-contributing">Contributing</a>
-</p>
+A tool for assessing banks and finance companies against the Cyber and Operational Resilience Framework of the Central Bank of Kuwait (CORF), version 1.0 of December 2025. It runs on your own machine, keeps each assessment in a small database, and prints the result as a PDF or an Excel file.
 
----
+![One domain in the assessment, with a level, a compliance figure and the evidence for each sub domain](docs/assessment.webp)
 
-## About
+It is made for whoever follows more than one entity, and it works sub domain by sub domain. For a single bank, the [CORF Workbook](https://github.com/SiteQ8/CORF) is the lighter choice: it holds the text of every control and needs nothing but a browser. The section numbers, the pages and the number of controls come from [Sadu](https://sadu.3li.info/), where the register of the framework is kept up to date.
 
-The **CORF Compliance Tool** is an open-source, full-stack web application that helps security consultants, assessors, and compliance officers conduct structured assessments against the Central Bank of Kuwait's **Cyber and Operational Resilience Framework (CORF)**, issued December 2025.
+## How the work goes
 
-It replaces manual spreadsheets with a structured, database-backed tool featuring automated scoring, interactive dashboards, PDF/Excel reporting, and a full remediation tracker.
+1. **Engagement.** One assessment of one entity, with its assessor, its dates and its notes. Keep as many as you need.
+2. **Risk profile and tier.** Eleven questions about inherent risk, and an estimate of the supervisory tier.
+3. **Statement of Applicability.** Mark what does not apply to the entity, as a whole domain or a single sub domain, and write the reason. What is left out does not count in any score, and what has no reason yet is shown.
+4. **Assessment.** A maturity level and a compliance figure for each sub domain, with the evidence and your notes. Every change is saved.
+5. **Remediation plan.** The gaps, each with a priority, an owner, a date and the level it should reach. A gap past its date is marked late.
+6. **Dashboard and reports.** Every domain with its two figures and the gaps to close first, then the PDF report or the Excel file with a sheet for each step.
 
-> Built for the **Kuwait Cybersecurity Community**, by security consultants, for security consultants.
+![The dashboard, with the overall figures, the gaps to close first and the domains](docs/dashboard.webp)
 
-### Framework Coverage
+The entity in both pictures is made up. The tool starts empty and shows only what you enter.
 
-| Baseline | Domains | Sub-domains | Controls |
-|---|---|---|---|
-| Cyber Resilience (CR) | 6 | 33 | 519 |
-| Operational Resilience (OR) | 8 | 17 | 146 |
-| Third-Party Risk Management (TPRM) | 13 | 43 | 211 |
-| **Total** | **27** | **93** | **876** |
+## Run it
 
----
-
-## Screenshots
-
-### Dashboard
-Real-time maturity and compliance metrics with radar charts and bar visualizations.
-
-<p align="center">
-  <img src="docs/screenshots/dashboard.svg" alt="Dashboard" width="750"/>
-</p>
-
-### Baseline Assessment
-Domain/sub-domain accordion with maturity scoring, compliance sliders, evidence tracking, and auto-save.
-
-<p align="center">
-  <img src="docs/screenshots/assessment.svg" alt="Assessment" width="750"/>
-</p>
-
-### Remediation Tracker
-Track findings with priority, status, ownership, due dates, overdue detection, and maturity uplift projections.
-
-<p align="center">
-  <img src="docs/screenshots/remediation.svg" alt="Remediation Tracker" width="750"/>
-</p>
-
-### Demo data
-
-Demo data: the results shown here are hardcoded samples that only show how the tool works. Every brand, domain and organisation in them is fictional. This applies to the screenshots above; the running tool starts empty and shows only the engagements you enter.
-
-بيانات تجريبية: النتائج المعروضة هنا عينات ثابتة مضمّنة في الشيفرة لتوضيح طريقة عمل الأداة فقط، وكل العلامات التجارية والنطاقات والجهات الواردة فيها وهمية.
-
----
-
-## Features
-
-### Dashboard
-- Real-time maturity and compliance metrics across all 3 baselines
-- Recharts radar + bar charts per baseline
-- Overall CORF posture summary with tier estimate
-- Remediation status overview with overdue alerts
-
-### Baseline Assessment
-- Full domain/sub-domain accordion UI for all 3 baselines (876 controls)
-- **Maturity scoring**: 1-Initial → 2-Ad-hoc → 3-Baseline → 4-Advanced → 5-Innovative
-- **Compliance %** slider per sub-domain
-- Mark sub-domains as **Not Applicable (N/A)**
-- Evidence reference + assessor notes per sub-domain
-- **Auto-save** with debounce
-
-### Statement of Applicability (SoA)
-- Complete SoA builder covering all 93 sub-domains
-- Toggle applicable / not applicable per domain and sub-domain
-- Justification fields for N/A exclusions (CBK requirement)
-- Bulk save to database
-
-### Inherent Risk Profiling & Tier Calculator
-- 11 CBK tiering dimensions fully implemented
-- Real-time tier estimate (Tier 1 / 2 / 3)
-- Scoring model based on CORF Framework Section 10
-- Save profile to database for reporting
-
-### Remediation Tracker
-- Add, edit, and track remediation items per sub-domain
-- Priority levels: Critical / High / Medium / Low
-- Status: Open / In Progress / Completed / Accepted Risk
-- Owner assignment + target date with overdue detection
-- Maturity uplift tracking (current → target)
-- Inline status updates
-
-### Export & Reporting
-- **PDF Report**: Cover page, executive summary, domain table, remediation plan
-- **Excel Report**: 5 worksheets, Dashboard, Assessment Results, SoA, Remediation Plan, Risk Profile
-- Color-coded, CBK-ready format
-
----
-
-## Quick Start
-
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-
-### Local Development
+You need Node.js 18 or later. If there is no ready build of the database package for your version, npm compiles it, and that takes Python and a C++ compiler.
 
 ```bash
-# Clone the repo
 git clone https://github.com/SiteQ8/corf-compliance-tool.git
-cd corf-compliance-tool
-
-# Backend
-cd backend
+cd corf-compliance-tool/backend
 npm install
-npm run dev        # Runs on http://localhost:3001
-
-# Frontend (new terminal)
-cd frontend
-npm install
-npm run dev        # Runs on http://localhost:5173
+npm run dev        # the server, on port 3001
 ```
 
-Open [http://localhost:5173](http://localhost:5173)
-
-### Docker (Recommended)
+In a second terminal:
 
 ```bash
-docker-compose up --build
+cd corf-compliance-tool/frontend
+npm install
+npm run dev        # the screens, on http://localhost:5173
 ```
 
-Opens on [http://localhost:80](http://localhost:80)
+To run it as one process, build the screens once and let the server give them out:
 
----
-
-## Architecture
-
-```
-corf-compliance-tool/
-├── backend/
-│   ├── server.js              # Express entry point
-│   ├── db/database.js         # SQLite schema & initialization
-│   ├── routes/
-│   │   ├── engagements.js     # Engagements + assessments CRUD
-│   │   ├── data.js            # SoA, risk profile, remediation
-│   │   └── reports.js         # PDF + Excel generation
-│   └── data/corf-domains.js   # Full CORF domain structure (876 controls)
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx             # Shell, routing, engagement management
-│   │   ├── api/client.js       # Axios API client
-│   │   ├── styles/global.css   # Dark navy/gold theme
-│   │   └── components/
-│   │       ├── Dashboard.jsx
-│   │       ├── Assessment.jsx
-│   │       ├── SoABuilder.jsx
-│   │       ├── TierCalculator.jsx
-│   │       └── RemediationTracker.jsx
-│   └── vite.config.js
-│
-├── docker-compose.yml
-├── docs/screenshots/           # Documentation screenshots
-├── SECURITY.md                 # Security policy
-├── CONTRIBUTING.md             # Contribution guidelines
-├── CODE_OF_CONDUCT.md          # Code of conduct
-├── CHANGELOG.md                # Version history
-└── LICENSE                     # MIT License
+```bash
+cd frontend && npm install && npm run build
+cd ../backend && npm install && NODE_ENV=production npm start        # http://localhost:3001
 ```
 
-### Tech Stack
+With Docker:
 
-| Layer | Technology |
+```bash
+docker compose up --build        # http://localhost
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `PORT` | `3001` | Port of the server |
+| `HOST` | `127.0.0.1` | Address it listens on. `0.0.0.0` opens it to your network |
+| `DB_DIR` | `backend/data` | Folder of the database file, `corf.db` |
+| `FRONTEND_ORIGIN` | `http://localhost:5173` | Address of the screens when they run on their own |
+
+## What it holds
+
+| Baseline | Domains | Sub domains | Controls |
+|---|---|---|---|
+| Cyber Resilience | 6 | 33 | 516 |
+| Operational Resilience | 8 | 17 | 148 |
+| Third-Party Risk Management | 13 | 43 | 211 |
+| Total | 27 | 93 | 875 |
+
+For each sub domain it holds the name, the section, the page in the official PDF and the number of controls. It does not hold the text of the controls. The controls here are counted from the text of the baselines, while the summary in the framework gives 519, 146 and 211, which makes 876. Two of the operational domains refer to another baseline and are assessed there.
+
+## How the figures are worked out
+
+A sub domain counts once a level is set for it. Maturity and compliance are the averages of the sub domains that count, for a domain, a baseline and the whole. The levels are 1 Initial, 2 Ad hoc, 3 Baseline, 4 Advanced and 5 Innovative. The framework asks for every control to be met before Baseline, so the tool points out a level of three or more with compliance under 100% and leaves the decision to you.
+
+The tier is an estimate, and these weights are the tool's own:
+
+| Question | Points |
 |---|---|
-| Frontend | React 18 + Vite |
-| Charts | Recharts |
-| Backend | Node.js + Express |
-| Database | SQLite (better-sqlite3) |
-| PDF Export | PDFKit |
-| Excel Export | ExcelJS |
-| Security | Helmet + CORS |
-| Container | Docker + Nginx |
+| Total assets, in millions of dinars | 1 up to 1000, 2 up to 5000, 3 above |
+| Market share | 1 up to 5%, 2 up to 15%, 3 above |
+| Customers | 1 above 100 thousand, 2 above a million |
+| Services | 1 with investment, 2 for full service |
+| Designated financial market infrastructure | 3 |
+| Use of cloud | 1 medium, 2 high |
+| Use of artificial intelligence | 1 moderate, 2 extensive |
+| Reliance on third parties | 1 medium, 2 high |
+| Findings and incidents | 1 minor findings, 2 material findings, 3 incidents |
 
----
+Twelve points or more give tier 1, six to eleven give tier 2, and fewer give tier 3. The number of branches and of cybersecurity staff is kept for the report and not counted.
 
-## API Reference
+## API
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/health` | Health check |
-| `GET` | `/api/corf-data` | Full domain structure (876 controls) |
-| `GET` | `/api/engagements` | List all engagements |
-| `POST` | `/api/engagements` | Create engagement |
-| `GET` | `/api/engagements/:id` | Get engagement details |
-| `PATCH` | `/api/engagements/:id` | Update engagement |
-| `DELETE` | `/api/engagements/:id` | Delete engagement |
-| `GET` | `/api/engagements/:id/summary` | Dashboard summary |
-| `GET` | `/api/engagements/:id/assessments` | Get all assessments |
-| `PUT` | `/api/engagements/:id/assessments/:subId` | Upsert assessment |
-| `POST` | `/api/engagements/:id/assessments/bulk` | Bulk save assessments |
-| `GET` | `/api/engagements/:id/soa` | Get SoA data |
-| `PUT` | `/api/engagements/:id/soa/:refId` | Update SoA entry |
-| `POST` | `/api/engagements/:id/soa/bulk` | Bulk save SoA |
-| `GET` | `/api/engagements/:id/risk-profile` | Get risk profile |
-| `PUT` | `/api/engagements/:id/risk-profile` | Update risk profile |
-| `GET` | `/api/engagements/:id/remediation` | List remediation items |
-| `POST` | `/api/engagements/:id/remediation` | Add remediation item |
-| `PATCH` | `/api/engagements/:id/remediation/:remId` | Update remediation |
-| `DELETE` | `/api/engagements/:id/remediation/:remId` | Delete remediation |
-| `GET` | `/api/engagements/:id/reports/pdf` | Generate PDF report |
-| `GET` | `/api/engagements/:id/reports/excel` | Generate Excel report |
+Everything the screens do goes through these addresses, so results can be read or loaded by a script.
 
----
+| Address | Methods | What it holds |
+|---|---|---|
+| `/api/health` | GET | Whether the server answers |
+| `/api/corf-data` | GET | Baselines, domains and sub domains |
+| `/api/engagements` | GET, POST | The engagements |
+| `/api/engagements/:id` | GET, PATCH, DELETE | One engagement. Deleting it takes everything under it |
+| `/api/engagements/:id/summary` | GET | The figures of the dashboard |
+| `/api/engagements/:id/assessments` | GET | Results of the sub domains |
+| `/api/engagements/:id/assessments/:subdomainId` | PUT | One result |
+| `/api/engagements/:id/assessments/bulk` | POST | Several results at once, in `items` |
+| `/api/engagements/:id/soa` | GET | The Statement of Applicability |
+| `/api/engagements/:id/soa/:refId` | PUT | One line of it |
+| `/api/engagements/:id/soa/bulk` | POST | Several lines at once, in `items` |
+| `/api/engagements/:id/risk-profile` | GET, PUT | The eleven answers and the tier |
+| `/api/engagements/:id/remediation` | GET, POST | The gaps, by `status`, `priority` or `baseline` if you ask |
+| `/api/engagements/:id/remediation/:remId` | PATCH, DELETE | One gap |
+| `/api/engagements/:id/reports/pdf` | GET | The PDF report |
+| `/api/engagements/:id/reports/excel` | GET | The Excel file |
 
-## Roadmap
+## Limits
 
-- [ ] Full 876 individual control entries with descriptions
-- [ ] Evidence file attachment support (PDF, images)
-- [ ] Multi-user / role-based access (assessor vs reviewer vs approver)
-- [ ] Gap auto-detection from low-scoring sub-domains
-- [ ] CORWG report templates (official CBK format)
-- [ ] Comparison view between assessment periods
-- [ ] Sector-level benchmarking (anonymized)
-- [ ] Arabic language (RTL) support
-- [ ] SSO / LDAP authentication
-- [ ] Audit trail logging
+- There is no sign in and nothing is encrypted. Whoever reaches the server reads and changes everything, so keep it on your own machine.
+- Evidence is a reference you type, such as the name of a document. Files are not stored.
+- The PDF uses the fonts every reader has, which hold Latin letters only. A name written in Arabic appears on the screens and in the Excel file, and the PDF says so in its place.
+- The tool supports the preparation. It does not replace the official assessment, an independent assessor, or the tier the central bank sets. For what the framework requires, rely on the text issued by the [Central Bank of Kuwait](https://www.cbk.gov.kw/en/images/corf-170113_v10_tcm10-170113.pdf).
 
----
+<!-- about -->
+## The author and the book
 
-## Contributing
+<a href="https://cyberingulf.3li.info/"><img src="about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
 
-Contributions from the Kuwait Cybersecurity Community are welcome! Whether it's new features, bug fixes, CORF domain data improvements, or documentation.
+CORF Compliance Tool is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). When the central bank changes how it places entities in tiers, the questions are changed here first and tried on a made up bank, and the chapter on risk takes its example from the result. It adds:
 
-### Areas for Contribution
+- Eleven questions on the inherent risk of a bank, and the supervisory tier they point to (chapter 5, Principles of Security Engineering and Risk)
+- A statement of applicability that shows every exclusion still without a reason (chapter 17, Financial Services Security)
+- A plan for closing gaps, where each has an owner, a date and a level to reach (chapter 20, Offensive Security and Assurance)
 
-- **Control Descriptions**: Add full descriptions for all 876 controls
-- **Arabic Support**: RTL layout and Arabic translations
-- **Evidence Uploads**: File attachment support per sub-domain
-- **Multi-User**: Role-based access control
-- **Additional Charts**: Trend lines, gap analysis, heatmaps
-- **Testing**: Unit tests, integration tests, E2E tests
-- **Documentation**: Tutorials, video walkthroughs
+<br clear="both">
 
----
+<div dir="rtl">
 
-## Security
+## عن الأداة والكتاب
 
-Found a vulnerability? Please report it responsibly.
+<a href="https://gulfcyber.3li.info/"><img src="about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-See [SECURITY.md](SECURITY.md) for our security policy and disclosure process. **Do NOT open public issues for security vulnerabilities.**
+أداة لمن يتولى تقييم أكثر من بنك أو شركة مالية وفق إطار المرونة السيبرانية والتشغيلية الصادر عن بنك الكويت المركزي، تحفظ كل تقييم على حدة من ملف المخاطر إلى خطة الفجوات ثم تطبع تقريره.
 
----
+أعدها [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
 
-## Disclaimer
+تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
 
-This is a **community tool** intended to support CORF preparation and self-assessment. It does not replace:
-- Official CBK CORF assessments
-- Independent third-party assessments (required annually per CORF Toolkit)
-- CBK supervisory review and formal tier classification
+حين يغير البنك المركزي طريقة تصنيف الجهات تعدل الأسئلة هنا أولا وتجرب على بنك خيالي، ومن نتيجتها يؤخذ مثال فصل إدارة المخاطر.
 
-Always refer to the official [CBK CORF documentation](https://www.cbk.gov.kw) for authoritative requirements.
+- أحد عشر سؤالا عن المخاطر الكامنة في البنك، ومنها تقدر فئته الرقابية (الفصل 3، إدارة المخاطر)
+- بيان قابلية التطبيق، ويظهر فيه كل استثناء لم يكتب سببه (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
+- خطة لسد الفجوات، لكل فجوة فيها مالك وموعد ومستوى مطلوب (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
 
-**Framework Reference:** Cyber and Operational Resilience Framework for All Local Banks and Financial Institutions, Version 1.0, Central Bank of Kuwait, December 2025.
+<br clear="both">
 
----
+</div>
+<!-- /about -->
 
-## Contact
+## Licence
 
-- CBK CORWG: [CORWG@cbk.gov.kw](mailto:CORWG@cbk.gov.kw)
-- Community: [GitHub Issues](https://github.com/SiteQ8/corf-compliance-tool/issues) · [Discussions](https://github.com/SiteQ8/corf-compliance-tool/discussions)
-
----
-
-## License
-
-MIT License, see [LICENSE](LICENSE) for details.
-
----
-
-<p align="center">
-  <sub>Built for the Kuwait Cybersecurity Community by <a href="https://github.com/SiteQ8">@SiteQ8</a>, Ali AlEnezi 🇰🇼</sub>
-</p>
+MIT, see [LICENSE](LICENSE). The framework belongs to the Central Bank of Kuwait, which this tool does not represent.

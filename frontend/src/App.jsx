@@ -1,48 +1,47 @@
 import { useState, useEffect, useCallback, createContext, useContext } from 'react';
 import './styles/global.css';
 import * as api from './api/client';
+import { ENTITY_TYPES, ENGAGEMENT_STATUS, today } from './corf';
+import { Loading, Field, Modal } from './components/Parts';
 import Dashboard from './components/Dashboard';
-import Assessment from './components/Assessment';
-import SoABuilder from './components/SoABuilder';
 import TierCalculator from './components/TierCalculator';
+import SoABuilder from './components/SoABuilder';
+import Assessment from './components/Assessment';
 import RemediationTracker from './components/RemediationTracker';
 
-// ── Toast context ─────────────────────────────────────────────────────────────
-export const ToastCtx = createContext(null);
+const ToastCtx = createContext(null);
 export const useToast = () => useContext(ToastCtx);
 
 function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const show = useCallback((msg, type = 'info') => {
-    const id = Date.now();
+    const id = Date.now() + Math.random();
     setToasts(p => [...p, { id, msg, type }]);
-    setTimeout(() => setToasts(p => p.filter(t => t.id !== id)), 3500);
+    setTimeout(() => setToasts(p => p.filter(t => t.id !== id)), 4000);
   }, []);
-  const icons = { success: '✓', error: '✕', info: 'ℹ' };
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div className="toast-container">
-        {toasts.map(t => (
-          <div key={t.id} className={`toast ${t.type}`}>
-            <span>{icons[t.type]}</span>{t.msg}
-          </div>
-        ))}
+      <div className="toasts" role="status">
+        {toasts.map(t => <p key={t.id} className={t.type === 'error' ? 'bad' : ''}>{t.msg}</p>)}
       </div>
     </ToastCtx.Provider>
   );
 }
 
-// ── Engagement modal ──────────────────────────────────────────────────────────
-const ENTITY_TYPES = [
-  { value: 'bank_kuwaiti', label: 'Kuwaiti Bank' },
-  { value: 'bank_foreign', label: 'Foreign Bank Branch' },
-  { value: 'exchange', label: 'Exchange Company' },
-  { value: 'finance', label: 'Finance Company' },
-  { value: 'epayment', label: 'E-Payment of Funds Company' },
-  { value: 'credit_info', label: 'Credit Information Company' },
-  { value: 'open_banking', label: 'Open Banking Service Provider' },
-];
+function Notice() {
+  const [open, setOpen] = useState(() => { try { return !localStorage.getItem('corf-notice'); } catch { return true; } });
+  if (!open) return null;
+  const close = () => { try { localStorage.setItem('corf-notice', '1'); } catch { /* shown again next time */ } setOpen(false); };
+  return (
+    <Modal title="Before you start" submit="I understand" onSubmit={close} onClose={close} only>
+      <div className="wide">
+        <p>This tool is independent work by Ali AlEnezi. It does not represent the Central Bank of Kuwait, and its scores and the tier it estimates are not an official result.</p>
+        <p>What you write is saved in a database file on this machine. The tool has no sign in, so do not put it on a network other people can reach.</p>
+      </div>
+    </Modal>
+  );
+}
 
 function EngagementModal({ existing, onClose, onSave }) {
   const toast = useToast();
@@ -51,301 +50,195 @@ function EngagementModal({ existing, onClose, onSave }) {
     entity_name: existing?.entity_name || '',
     entity_type: existing?.entity_type || 'bank_kuwaiti',
     assessor: existing?.assessor || '',
-    start_date: existing?.start_date || new Date().toISOString().split('T')[0],
+    start_date: existing?.start_date || today(),
+    status: existing?.status || 'in_progress',
     notes: existing?.notes || '',
   });
   const [saving, setSaving] = useState(false);
+  const set = k => e => setForm(p => ({ ...p, [k]: e.target.value }));
 
-  const handleSave = async () => {
+  const save = async () => {
     if (!form.name.trim() || !form.entity_name.trim()) {
-      toast('Engagement name and entity name are required', 'error');
+      toast('Write the name of the entity and a name for the engagement', 'error');
       return;
     }
     setSaving(true);
     try {
-      const result = existing
-        ? await api.updateEngagement(existing.id, form)
-        : await api.createEngagement(form);
-      onSave(result);
-      toast(existing ? 'Engagement updated' : 'Engagement created', 'success');
+      onSave(existing ? await api.updateEngagement(existing.id, form) : await api.createEngagement(form));
       onClose();
-    } catch (e) {
-      toast('Failed to save engagement', 'error');
-    } finally {
+    } catch {
+      toast('The engagement was not saved', 'error');
       setSaving(false);
     }
   };
 
-  const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
-
   return (
-    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <div className="modal-header">
-          <span className="modal-title">{existing ? 'Edit Engagement' : 'New Engagement'}</span>
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={onClose}>✕</button>
-        </div>
-        <div className="modal-body">
-          <div className="form-row">
-            <div className="form-group">
-              <label className="form-label">Engagement Name *</label>
-              <input className="form-input" value={form.name} onChange={e => set('name', e.target.value)}
-                placeholder="e.g. Q1-2025 CORF Assessment" />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Entity Name *</label>
-              <input className="form-input" value={form.entity_name} onChange={e => set('entity_name', e.target.value)}
-                placeholder="e.g. Kuwait National Bank" />
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label className="form-label">Entity Type</label>
-              <select className="form-select" value={form.entity_type} onChange={e => set('entity_type', e.target.value)}>
-                {ENTITY_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Lead Assessor</label>
-              <input className="form-input" value={form.assessor} onChange={e => set('assessor', e.target.value)}
-                placeholder="Name / firm" />
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label className="form-label">Start Date</label>
-              <input type="date" className="form-input" value={form.start_date} onChange={e => set('start_date', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label className="form-label" style={{opacity: 0}}>_</label>
-              <div className="info-box">CORF v1.0 — CBK Dec 2025. All data stored locally in SQLite.</div>
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Notes</label>
-            <textarea className="form-textarea" value={form.notes} onChange={e => set('notes', e.target.value)}
-              placeholder="Assessment scope, methodology, observations..." rows={3} />
-          </div>
-        </div>
-        <div className="modal-footer">
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? '⏳ Saving...' : existing ? '💾 Update' : '🚀 Create Engagement'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Modal title={existing ? 'Details of the engagement' : 'New engagement'} submit={existing ? 'Save' : 'Create'} busy={saving} onSubmit={save} onClose={onClose}>
+      <Field label="Entity"><input value={form.entity_name} onChange={set('entity_name')} placeholder="Demo Bank" dir="auto" autoFocus /></Field>
+      <Field label="Kind of entity">
+        <select value={form.entity_type} onChange={set('entity_type')}>
+          {Object.entries(ENTITY_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </Field>
+      <Field label="Name of the engagement"><input value={form.name} onChange={set('name')} placeholder="2026 assessment" dir="auto" /></Field>
+      <Field label="Assessor"><input value={form.assessor} onChange={set('assessor')} placeholder="A name or a team" dir="auto" /></Field>
+      <Field label="Start date"><input type="date" value={form.start_date} onChange={set('start_date')} /></Field>
+      {existing && (
+        <Field label="Status">
+          <select value={form.status} onChange={set('status')}>
+            {Object.entries(ENGAGEMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Notes" wide><textarea rows={3} value={form.notes} onChange={set('notes')} placeholder="The scope, and where the evidence is kept" dir="auto" /></Field>
+    </Modal>
   );
 }
 
-// ── App ───────────────────────────────────────────────────────────────────────
-const NAV = [
-  { id: 'dashboard', icon: '📊', label: 'Dashboard' },
-  { id: 'assessment', icon: '✅', label: 'Assessment' },
-  { id: 'soa', icon: '📋', label: 'Statement of Applicability' },
-  { id: 'tier', icon: '🏷️', label: 'Tier Calculator' },
-  { id: 'remediation', icon: '🔧', label: 'Remediation Tracker' },
+// In the order of the work.
+const SCREENS = [
+  { id: 'dashboard', label: 'Dashboard', view: Dashboard },
+  { id: 'tier', label: 'Risk profile and tier', view: TierCalculator },
+  { id: 'soa', label: 'Statement of Applicability', view: SoABuilder },
+  { id: 'assessment', label: 'Assessment', view: Assessment },
+  { id: 'remediation', label: 'Remediation plan', view: RemediationTracker },
 ];
+
+function Home({ engagements, onOpen, onNew, onEdit, onDelete }) {
+  return (
+    <main className="home">
+      <header>
+        <img src="/mark.svg" width="64" height="64" alt="" />
+        <h1>CORF Compliance Tool</h1>
+        <p>Assess a bank or a finance company against the Cyber and Operational Resilience Framework of the Central Bank of Kuwait, version 1.0. Everything is saved in a database on this machine.</p>
+      </header>
+
+      <section>
+        <div className="row">
+          <h2>Engagements</h2>
+          <button className="btn main" onClick={onNew}>New engagement</button>
+        </div>
+
+        {engagements.length ? (
+          <ul className="engagements">
+            {engagements.map(e => (
+              <li key={e.id}>
+                <button className="open" onClick={() => onOpen(e)}>
+                  <b dir="auto">{e.entity_name}</b>
+                  <span dir="auto">{e.name}</span>
+                </button>
+                <dl>
+                  <div><dt>Kind</dt><dd>{ENTITY_TYPES[e.entity_type] || 'Bank'}</dd></div>
+                  <div><dt>Status</dt><dd>{ENGAGEMENT_STATUS[e.status] || e.status}</dd></div>
+                  <div><dt>Assessed</dt><dd>{e.assessed_count || 0}</dd></div>
+                  <div><dt>Open gaps</dt><dd>{e.gap_count || 0}</dd></div>
+                </dl>
+                <div className="tools">
+                  <button className="btn small" onClick={() => onEdit(e)}>Details</button>
+                  <button className="btn small bad" onClick={() => onDelete(e)}>Delete</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">
+            <h3>No engagements yet</h3>
+            <p>An engagement is one assessment of one entity. The work goes in this order.</p>
+            <ol>
+              <li>The risk profile, eleven questions that estimate the supervisory tier</li>
+              <li>The Statement of Applicability, with a reason for whatever does not apply</li>
+              <li>The assessment, a level and a compliance figure for each sub domain</li>
+              <li>The remediation plan, where each gap has an owner and a date</li>
+              <li>The report, as a PDF or an Excel file</li>
+            </ol>
+          </div>
+        )}
+      </section>
+
+      <footer>
+        <p>Independent work by Ali AlEnezi, which does not represent the Central Bank of Kuwait. The official assessment is made by an assessor the bank has approved.</p>
+      </footer>
+    </main>
+  );
+}
 
 function AppInner() {
   const toast = useToast();
-  const [page, setPage] = useState('home');
   const [engagements, setEngagements] = useState([]);
-  const [activeEngagement, setActiveEngagement] = useState(null);
-  const [showEngModal, setShowEngModal] = useState(false);
-  const [editingEng, setEditingEng] = useState(null);
+  const [active, setActive] = useState(null);
+  const [page, setPage] = useState('home');
+  const [modal, setModal] = useState(null); // 'new', or the engagement being edited
   const [loading, setLoading] = useState(true);
 
+  const refresh = useCallback(() => api.getEngagements().then(setEngagements), []);
+
   useEffect(() => {
-    api.getEngagements()
-      .then(data => {
-        setEngagements(data);
-        if (data.length > 0 && !activeEngagement) setActiveEngagement(data[0]);
-      })
-      .catch(() => toast('Could not connect to backend. Is the server running?', 'error'))
+    refresh()
+      .catch(() => toast('The server does not answer. Start it in the backend folder, then reload this page.', 'error'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [refresh, toast]);
 
-  const openEngagement = (eng) => {
-    setActiveEngagement(eng);
-    setPage('dashboard');
+  const open = e => { setActive(e); setPage('dashboard'); };
+  const home = () => { refresh().catch(() => {}); setPage('home'); };
+
+  const saved = e => {
+    const edited = modal !== 'new';
+    refresh().catch(() => {});
+    if (!edited) open(e);
+    else if (active?.id === e.id) setActive(e);
   };
 
-  const deleteEng = async (id) => {
-    if (!confirm('Delete this engagement? All associated data will be permanently removed.')) return;
-    await api.deleteEngagement(id);
-    const updated = engagements.filter(e => e.id !== id);
-    setEngagements(updated);
-    if (activeEngagement?.id === id) {
-      setActiveEngagement(updated[0] || null);
-      setPage('home');
-    }
-    toast('Engagement deleted', 'info');
+  const remove = async e => {
+    if (!confirm(`Delete “${e.name}” of ${e.entity_name}? Its results, statement, profile and plan go with it, and this cannot be undone.`)) return;
+    try {
+      await api.deleteEngagement(e.id);
+      setEngagements(p => p.filter(x => x.id !== e.id));
+      if (active?.id === e.id) setActive(null);
+      toast('Engagement deleted');
+    } catch { toast('The engagement was not deleted', 'error'); }
   };
 
-  if (loading) return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', flexDirection: 'column', gap: 16 }}>
-      <div style={{ fontSize: 48 }}>🛡️</div>
-      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, color: 'var(--gold-500)' }}>CORF Compliance Tool</div>
-      <div style={{ fontSize: 13, color: 'var(--text-muted)' }} className="spinner">◌ Connecting to backend...</div>
-    </div>
-  );
+  if (loading) return <Loading>Connecting to the server</Loading>;
 
-  // ── Landing/Home page ─────────────────────────────────────────────────────
-  if (!activeEngagement || page === 'home') {
-    return (
-      <>
-        {showEngModal && <EngagementModal existing={editingEng} onClose={() => { setShowEngModal(false); setEditingEng(null); }}
-          onSave={eng => { setEngagements(p => editingEng ? p.map(e => e.id === eng.id ? eng : e) : [eng, ...p]); setActiveEngagement(eng); setPage('dashboard'); }} />}
-        <div style={{ maxWidth: 960, margin: '0 auto', padding: '48px 32px' }}>
-          <div style={{ textAlign: 'center', marginBottom: 48 }}>
-            <div style={{ fontSize: 56, marginBottom: 16 }}>🛡️</div>
-            <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, color: 'var(--gold-500)', marginBottom: 8 }}>
-              CORF Compliance Tool
-            </h1>
-            <p style={{ fontSize: 14, color: 'var(--text-muted)', maxWidth: 520, margin: '0 auto' }}>
-              Open-source compliance assessment tool for the CBK Cyber & Operational Resilience Framework v1.0.<br />
-              Built for the Kuwait Cybersecurity Community.
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12 }}>
-              <span className="badge badge-gold">519 CR Controls</span>
-              <span className="badge badge-blue">146 OR Controls</span>
-              <span className="badge badge-purple">211 TPRM Controls</span>
-            </div>
-          </div>
+  const View = SCREENS.find(s => s.id === page)?.view;
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h2 style={{ fontFamily: "'Playfair Display', serif", color: 'var(--text-primary)', fontSize: 18 }}>
-              Engagements
-            </h2>
-            <button className="btn btn-primary" onClick={() => { setEditingEng(null); setShowEngModal(true); }}>
-              + New Engagement
-            </button>
-          </div>
-
-          {engagements.length === 0 ? (
-            <div className="card empty-state">
-              <div className="empty-icon">📂</div>
-              <div className="empty-text">No engagements yet</div>
-              <div className="empty-sub">Create your first engagement to begin a CORF assessment</div>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
-              {engagements.map(eng => (
-                <div key={eng.id} className="card" style={{ cursor: 'pointer' }} onClick={() => openEngagement(eng)}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <span className="badge badge-muted mono" style={{ fontSize: 9 }}>{eng.entity_type}</span>
-                    <span className={`badge ${eng.status === 'completed' ? 'badge-green' : eng.status === 'in_progress' ? 'badge-blue' : 'badge-muted'}`}>
-                      {eng.status?.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, color: 'var(--text-primary)', marginBottom: 2 }}>{eng.name}</div>
-                  <div style={{ fontSize: 13, color: 'var(--gold-400)', marginBottom: 10 }}>{eng.entity_name}</div>
-                  <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>
-                    <span>👤 {eng.assessor || 'No assessor'}</span>
-                    <span>📅 {eng.start_date || 'No date'}</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <span className="badge badge-gold">{eng.assessed_count || 0} assessed</span>
-                    <span className="badge badge-red">{eng.gap_count || 0} gaps</span>
-                    {eng.resolved_count > 0 && <span className="badge badge-green">{eng.resolved_count} resolved</span>}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, marginTop: 12, justifyContent: 'flex-end' }} onClick={e => e.stopPropagation()}>
-                    <button className="btn btn-ghost btn-sm" onClick={() => { setEditingEng(eng); setShowEngModal(true); }}>✏️ Edit</button>
-                    <button className="btn btn-danger btn-sm" onClick={() => deleteEng(eng.id)}>🗑</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="divider" />
-          <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.8 }}>
-            CBK Cyber & Operational Resilience Framework v1.0 — Issued December 2025<br />
-            Open-source · Kuwait Cybersecurity Community · CORWG@cbk.gov.kw
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  // ── Main app shell ────────────────────────────────────────────────────────
   return (
     <>
-      {showEngModal && <EngagementModal existing={editingEng} onClose={() => { setShowEngModal(false); setEditingEng(null); }}
-        onSave={eng => { setEngagements(p => editingEng ? p.map(e => e.id === eng.id ? eng : e) : [eng, ...p]); setActiveEngagement(eng); }} />}
+      <Notice />
+      {modal && <EngagementModal existing={modal === 'new' ? null : modal} onClose={() => setModal(null)} onSave={saved} />}
 
-      <div className="app-shell">
-        {/* Sidebar */}
-        <aside className="sidebar">
-          <div className="sidebar-logo">
-            <div className="logo-icon">🛡️</div>
-            <div className="logo-title">CORF Tool</div>
-            <div className="logo-sub">CBK · Kuwait</div>
-          </div>
-
-          <div className="sidebar-section-label">Navigation</div>
-          {NAV.map(n => (
-            <div key={n.id} className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => setPage(n.id)}>
-              <span className="nav-item-icon">{n.icon}</span>
-              {n.label}
-            </div>
-          ))}
-
-          <div className="sidebar-section-label">Engagements</div>
-          {engagements.map(eng => (
-            <div key={eng.id}
-              className={`nav-item ${activeEngagement?.id === eng.id && page !== 'home' ? 'active' : ''}`}
-              style={{ fontSize: 12 }}
-              onClick={() => { setActiveEngagement(eng); setPage('dashboard'); }}>
-              <span style={{ fontSize: 10, fontFamily: 'IBM Plex Mono', color: 'var(--text-muted)' }}>●</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{eng.entity_name}</span>
-            </div>
-          ))}
-
-          <div className="sidebar-engagement">
-            <button className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center', fontSize: 12 }}
-              onClick={() => { setEditingEng(null); setShowEngModal(true); }}>
-              + New Engagement
+      {!active || page === 'home' ? (
+        <Home engagements={engagements} onOpen={open} onNew={() => setModal('new')} onEdit={setModal} onDelete={remove} />
+      ) : (
+        <div className="shell">
+          <aside><div>
+            <button className="brand" onClick={home}>
+              <img src="/mark.svg" width="36" height="36" alt="" />
+              <span>CORF Compliance Tool</span>
             </button>
-            <button className="btn btn-ghost" style={{ width: '100%', justifyContent: 'center', fontSize: 12, marginTop: 6 }}
-              onClick={() => setPage('home')}>
-              ← All Engagements
-            </button>
-          </div>
-        </aside>
+            <nav aria-label="Screens">
+              {SCREENS.map(s => (
+                <button key={s.id} aria-current={page === s.id ? 'page' : undefined} onClick={() => setPage(s.id)}>{s.label}</button>
+              ))}
+            </nav>
+            <button className="back" onClick={home}>All engagements</button>
+          </div></aside>
 
-        {/* Main area */}
-        <div className="main-area">
-          {/* Topbar */}
-          <div className="topbar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontFamily: "'Playfair Display', serif", fontSize: 15, color: 'var(--gold-500)' }}>
-                {activeEngagement.entity_name}
-              </span>
-              <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>/</span>
-              <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-                {NAV.find(n => n.id === page)?.label || 'Dashboard'}
-              </span>
+          <main>
+            <header className="bar">
+              <p><b dir="auto">{active.entity_name}</b><span dir="auto">{active.name}</span></p>
+              <div className="tools">
+                <button className="btn small" onClick={() => setModal(active)}>Details</button>
+                <button className="btn small" onClick={() => api.downloadExcel(active.id)}>Excel report</button>
+                <button className="btn small main" onClick={() => api.downloadPDF(active.id)}>PDF report</button>
+              </div>
+            </header>
+            <div className="page">
+              <View key={active.id + page} engagement={active} onGo={setPage} />
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="badge badge-muted mono" style={{ fontSize: 10 }}>{activeEngagement.entity_type}</span>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setEditingEng(activeEngagement); setShowEngModal(true); }}>✏️ Edit</button>
-              <button className="btn btn-secondary btn-sm" onClick={() => api.downloadPDF(activeEngagement.id)}>⬇ PDF</button>
-              <button className="btn btn-primary btn-sm" onClick={() => api.downloadExcel(activeEngagement.id)}>⬇ Excel</button>
-            </div>
-          </div>
-
-          {/* Page */}
-          <div className="page-content">
-            {page === 'dashboard'   && <Dashboard engagement={activeEngagement} />}
-            {page === 'assessment'  && <Assessment engagement={activeEngagement} />}
-            {page === 'soa'         && <SoABuilder engagement={activeEngagement} />}
-            {page === 'tier'        && <TierCalculator engagement={activeEngagement} />}
-            {page === 'remediation' && <RemediationTracker engagement={activeEngagement} />}
-          </div>
+          </main>
         </div>
-      </div>
+      )}
     </>
   );
 }

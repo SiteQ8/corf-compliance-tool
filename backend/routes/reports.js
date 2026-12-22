@@ -3,148 +3,177 @@ const router = express.Router({ mergeParams: true });
 const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
 const db = require('../db/database');
-const { CYBER_DOMAINS, OR_DOMAINS, TPRM_DOMAINS, MATURITY_LEVELS } = require('../data/corf-domains');
+const { MATURITY_LEVELS } = require('../data/corf-domains');
+const { BASELINES, summarise } = require('../data/scores');
 
-const MATURITY_LABELS = ['Not Assessed', 'Initial', 'Ad-hoc', 'Baseline', 'Advanced', 'Innovative'];
-const ALL_DOMAINS = [
-  ...CYBER_DOMAINS.map(d => ({ ...d, baseline: 'cyber' })),
-  ...OR_DOMAINS.map(d => ({ ...d, baseline: 'or' })),
-  ...TPRM_DOMAINS.map(d => ({ ...d, baseline: 'tprm' })),
-];
+const MAIN = '#5b2333';
+const AMBER = '#ffb35c';
+const INK = '#2a1a1f';
+const SOFT = '#6b5a5f';
+const LINE = '#ddd2cc';
+const PAPER = '#f7f3ef';
 
-// ─── PDF REPORT ──────────────────────────────────────────────────────────────
-router.get('/pdf', async (req, res) => {
+const LEVEL = MATURITY_LEVELS.map(l => l.label);
+const SHORT = { cyber: 'Cyber', or: 'Operational', tprm: 'Third party' };
+const PRIORITY = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
+const STATUS = { open: 'Open', in_progress: 'In progress', completed: 'Completed', accepted_risk: 'Accepted risk' };
+const ENTITY = {
+  bank_kuwaiti: 'Kuwaiti bank', bank_foreign: 'Branch of a foreign bank', exchange: 'Exchange company',
+  finance: 'Finance company', epayment: 'Electronic payment company', credit_info: 'Credit information company',
+  open_banking: 'Open banking service provider', bank: 'Bank',
+};
+const SERVICES = { retail: 'Retail', retail_corporate: 'Retail and corporate', retail_corporate_investment: 'Retail, corporate and investment', full_service: 'Full service, digital and cross border' };
+const USE = { none: 'None', low: 'Low', limited: 'Limited', medium: 'Medium', moderate: 'Moderate', high: 'High', extensive: 'Extensive' };
+const HISTORY = { clean: 'No material findings', minor_findings: 'Minor findings, closed', material_findings: 'Material findings, still open', incidents: 'Incidents or significant weaknesses' };
+
+const today = () => new Date().toISOString().slice(0, 10);
+const isOpen = r => r.status === 'open' || r.status === 'in_progress';
+const isLate = r => isOpen(r) && r.target_date && r.target_date < today();
+
+// An average between two levels has reached the lower one only, so it is not named after the nearest.
+const between = n => (n % 1 ? `between ${LEVEL[Math.floor(n)]} and ${LEVEL[Math.ceil(n)]}` : LEVEL[n]);
+const levelText = s => {
+  if (!s.total) return 'Left out';
+  if (!s.assessed) return 'Not assessed';
+  return s.avgMaturity % 1 ? s.avgMaturity.toFixed(1) : `${s.avgMaturity.toFixed(1)} ${LEVEL[s.avgMaturity]}`;
+};
+
+function load(engagementId) {
+  const engagement = db.prepare('SELECT * FROM engagements WHERE id = ?').get(engagementId);
+  if (!engagement) return null;
+  const assessments = db.prepare('SELECT * FROM assessments WHERE engagement_id = ?').all(engagementId);
+  const soaItems = db.prepare('SELECT * FROM soa WHERE engagement_id = ?').all(engagementId);
+  const gaps = db.prepare(`SELECT * FROM remediation WHERE engagement_id = ?
+    ORDER BY CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END, target_date IS NULL, target_date`).all(engagementId);
+  const profile = db.prepare('SELECT * FROM risk_profiles WHERE engagement_id = ?').get(engagementId);
+  const scores = summarise(assessments, soaItems);
+  const sections = Object.fromEntries(scores.rows.map(r => [r.sub.id, `${SHORT[r.baseline]} ${r.sub.section}`]));
+  return { engagement, gaps, profile, ...scores, sections };
+}
+
+// The name of the entity can be in Arabic, and a header takes Latin letters only.
+function sendAs(res, type, entity, ext) {
+  const name = `CORF report ${entity}.${ext}`;
+  const plain = name.replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '').replace(/\s+/g, '-');
+  res.setHeader('Content-Type', type);
+  res.setHeader('Content-Disposition', `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name.replace(/\s+/g, '-'))}`);
+}
+
+// PDF
+
+// The fonts that come with every PDF reader hold Latin letters only.
+const latin = v => {
+  const text = String(v ?? '');
+  return /[^\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u20ac]/.test(text) ? 'Written in another script, see the Excel file' : text;
+};
+
+const LEFT = 50;
+const RIGHT = 545;
+const BOTTOM = 780;
+
+function heading(doc, text, room = 90) {
+  if (doc.y > 60) doc.y += 22;
+  if (doc.y + room > BOTTOM) { doc.addPage(); doc.y = 50; }
+  doc.font('Helvetica-Bold').fontSize(14).fillColor(MAIN).text(text, LEFT, doc.y);
+  doc.y += 6;
+}
+
+function table(doc, columns, rows) {
+  const draw = (cells, { bold, color, fill }) => {
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9);
+    const h = Math.max(...columns.map((c, i) => doc.heightOfString(cells[i] || ' ', { width: c.width - 12 }))) + 9;
+    if (doc.y + h > BOTTOM) { doc.addPage(); doc.y = 50; head(); doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9); }
+    const y = doc.y;
+    if (fill) doc.rect(LEFT, y, RIGHT - LEFT, h).fill(fill);
+    let x = LEFT;
+    columns.forEach((c, i) => {
+      doc.fillColor(color || INK).text(cells[i] || '', x + 6, y + 5, { width: c.width - 12, align: c.align || 'left' });
+      x += c.width;
+    });
+    doc.moveTo(LEFT, y + h).lineTo(RIGHT, y + h).lineWidth(0.5).strokeColor(LINE).stroke();
+    doc.y = y + h;
+  };
+  const head = () => { if (columns.some(c => c.title)) draw(columns.map(c => c.title || ''), { bold: true, color: SOFT }); };
+  head();
+  for (const r of rows) {
+    if (r.group) {
+      if (doc.y + 44 > BOTTOM) { doc.addPage(); doc.y = 50; head(); }
+      const y = doc.y;
+      doc.rect(LEFT, y, RIGHT - LEFT, 20).fill(PAPER);
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(MAIN).text(r.group, LEFT + 6, y + 6);
+      doc.y = y + 20;
+    } else draw(r.map(latin), {});
+  }
+}
+
+router.get('/pdf', (req, res) => {
   try {
-    const engagement = db.prepare('SELECT * FROM engagements WHERE id = ?').get(req.params.engagementId);
-    if (!engagement) return res.status(404).json({ error: 'Engagement not found' });
+    const d = load(req.params.engagementId);
+    if (!d) return res.status(404).json({ error: 'Engagement not found' });
+    const { engagement: e, overall, byBaseline, byDomain, rows, statement, gaps, profile, sections } = d;
 
-    const assessments = db.prepare('SELECT * FROM assessments WHERE engagement_id = ?').all(req.params.engagementId);
-    const remItems = db.prepare('SELECT * FROM remediation WHERE engagement_id = ? ORDER BY priority').all(req.params.engagementId);
-    const profile = db.prepare('SELECT * FROM risk_profiles WHERE engagement_id = ?').get(req.params.engagementId);
-    const aMap = Object.fromEntries(assessments.map(a => [a.subdomain_id, a]));
-
-    // Build stats
-    const applicable = assessments.filter(a => a.status === 'applicable');
-    const assessed = applicable.filter(a => a.maturity_level > 0);
-    const avgMaturity = assessed.length ? assessed.reduce((s, a) => s + a.maturity_level, 0) / assessed.length : 0;
-    const avgCompliance = applicable.length ? applicable.reduce((s, a) => s + a.compliance_pct, 0) / applicable.length : 0;
-
-    const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `CORF Assessment Report — ${engagement.entity_name}` } });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="CORF-Report-${engagement.entity_name.replace(/\s+/g, '-')}.pdf"`);
+    const doc = new PDFDocument({ size: 'A4', margin: 50, bufferPages: true,
+      info: { Title: `CORF assessment, ${latin(e.entity_name)}`, Author: latin(e.assessor || '') } });
+    sendAs(res, 'application/pdf', e.entity_name, 'pdf');
     doc.pipe(res);
 
-    const NAVY = '#0a1f3c';
-    const GOLD = '#c8a84b';
-    const LIGHT = '#f5f5f0';
+    doc.rect(0, 0, doc.page.width, 150).fill(MAIN);
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(24).text(latin(e.entity_name), LEFT, 44, { width: 495 });
+    doc.fillColor(AMBER).font('Helvetica').fontSize(12).text(latin(e.name), LEFT, doc.y + 4, { width: 495 });
+    doc.fillColor('#ffffff').fontSize(10).text(
+      [ENTITY[e.entity_type] || e.entity_type, e.assessor && `assessed by ${latin(e.assessor)}`, `report of ${today()}`].filter(Boolean).join(', '), LEFT, 116, { width: 495 });
+    doc.y = 172;
+    doc.fillColor(SOFT).fontSize(10).text('An assessment against the Cyber and Operational Resilience Framework of the Central Bank of Kuwait, version 1.0, December 2025.', LEFT, doc.y, { width: 495 });
 
-    // Cover page
-    doc.rect(0, 0, doc.page.width, 200).fill(NAVY);
-    doc.fillColor(GOLD).font('Helvetica-Bold').fontSize(28).text('CORF Assessment Report', 50, 60);
-    doc.fillColor('#ffffff').fontSize(14).text(engagement.entity_name, 50, 100);
-    doc.fillColor('#aabbcc').fontSize(11)
-      .text(`Engagement: ${engagement.name}`, 50, 125)
-      .text(`Assessor: ${engagement.assessor || 'N/A'}`, 50, 142)
-      .text(`Report Date: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}`, 50, 159);
+    const open = gaps.filter(isOpen);
+    const count = p => open.filter(g => g.priority === p).length;
+    heading(doc, 'Summary');
+    table(doc, [{ width: 190 }, { width: 305 }], [
+      ['Maturity', overall.assessed ? `${overall.avgMaturity.toFixed(2)} of 5, ${between(overall.avgMaturity)}` : 'Not assessed'],
+      ['Compliance', overall.assessed ? `${overall.avgCompliance.toFixed(1)}%` : 'Not assessed'],
+      ['Sub domains assessed', `${overall.assessed} of ${overall.total}${overall.excluded ? `, and ${overall.excluded} left out` : ''}`],
+      ['Supervisory tier', profile?.calculated_tier ? `Tier ${profile.calculated_tier}, an estimate` : 'No profile yet'],
+      ['Gaps still open', open.length ? `${open.length}, with ${count('critical')} critical and ${count('high')} high` : 'None'],
+      ['Gaps past their date', String(gaps.filter(isLate).length)],
+    ]);
 
-    doc.fillColor(NAVY).fontSize(9).text('CBK Cyber & Operational Resilience Framework v1.0 — Dec 2025', 50, 185);
+    heading(doc, 'Baselines');
+    const wide = [{ title: 'Baseline', width: 175 }, { title: 'Assessed', width: 75 }, { title: 'Maturity', width: 110 }, { title: 'Compliance', width: 75 }, { title: 'Left out', width: 60 }];
+    const figures = s => [s.total ? `${s.assessed} of ${s.total}` : '', levelText(s), s.assessed ? `${s.avgCompliance.toFixed(1)}%` : '', s.excluded ? String(s.excluded) : ''];
+    table(doc, wide, BASELINES.map(b => [b.name, ...figures(byBaseline[b.key])]));
 
-    doc.moveDown(8);
+    heading(doc, 'Domains');
+    table(doc, [{ title: 'Section', width: 50 }, { title: 'Domain', width: 175 }, { title: 'Assessed', width: 60 }, { title: 'Maturity', width: 90 }, { title: 'Compliance', width: 70 }, { title: 'Left out', width: 50 }],
+      BASELINES.flatMap(b => [{ group: b.name }, ...byDomain.filter(x => x.baseline === b.key && !x.linked).map(x => [x.section, x.name, ...figures(x)])]));
 
-    // Executive summary
-    doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(16).text('Executive Summary', { underline: false });
-    doc.moveDown(0.5);
-    doc.font('Helvetica').fontSize(10).fillColor('#333333');
-
-    const summaryData = [
-      ['Overall Maturity Level', `${avgMaturity.toFixed(2)} / 5 (${MATURITY_LABELS[Math.round(avgMaturity)] || 'N/A'})`],
-      ['Average Compliance', `${avgCompliance.toFixed(1)}%`],
-      ['Sub-domains Assessed', `${assessed.length} of ${applicable.length} applicable`],
-      ['Supervisory Tier', profile?.calculated_tier ? `Tier ${profile.calculated_tier}` : 'Not Profiled'],
-      ['Open Remediation Items', `${remItems.filter(r => r.status !== 'completed').length}`],
-      ['Critical / High Gaps', `${remItems.filter(r => r.priority === 'critical' || r.priority === 'high').length}`],
-    ];
-
-    let tableY = doc.y;
-    summaryData.forEach(([label, value], i) => {
-      doc.rect(50, tableY, 240, 22).fill(i % 2 === 0 ? '#f0f4f8' : '#ffffff');
-      doc.rect(290, tableY, 255, 22).fill(i % 2 === 0 ? '#f0f4f8' : '#ffffff');
-      doc.fillColor('#555555').text(label, 58, tableY + 6, { width: 225 });
-      doc.fillColor(NAVY).font('Helvetica-Bold').text(value, 298, tableY + 6, { width: 240 });
-      doc.font('Helvetica');
-      tableY += 22;
-    });
-
-    doc.moveDown(2);
-
-    // Domain overview table
-    doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(14).text('Domain Assessment Overview');
-    doc.moveDown(0.5);
-
-    const headers = ['Domain', 'Baseline', 'Avg Maturity', 'Avg Compliance', 'N/A Count'];
-    const colWidths = [200, 70, 80, 90, 55];
-    let hx = 50;
-    doc.rect(50, doc.y, 495, 20).fill(NAVY);
-    headers.forEach((h, i) => {
-      doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9).text(h, hx + 4, doc.y - 16, { width: colWidths[i] - 4 });
-      hx += colWidths[i];
-    });
-    doc.moveDown(0.2);
-
-    let rowIdx = 0;
-    for (const domain of ALL_DOMAINS) {
-      const subApplicable = domain.subdomains.filter(s => !s.linked && (aMap[s.id]?.status !== 'na'));
-      const subAssessed = subApplicable.filter(s => (aMap[s.id]?.maturity_level || 0) > 0);
-      const naCount = domain.subdomains.filter(s => !s.linked && aMap[s.id]?.status === 'na').length;
-      const dAvgM = subAssessed.length ? subAssessed.reduce((acc, s) => acc + (aMap[s.id]?.maturity_level || 0), 0) / subAssessed.length : 0;
-      const dAvgC = subApplicable.length ? subApplicable.reduce((acc, s) => acc + (aMap[s.id]?.compliance_pct || 0), 0) / subApplicable.length : 0;
-
-      const rowY = doc.y;
-      doc.rect(50, rowY, 495, 20).fill(rowIdx % 2 === 0 ? '#f8fafc' : '#ffffff');
-      let cx = 50;
-      const rowData = [
-        `${domain.icon} ${domain.name}`,
-        domain.baseline.toUpperCase(),
-        dAvgM > 0 ? `L${dAvgM.toFixed(1)} ${MATURITY_LABELS[Math.round(dAvgM)]}` : 'Not Assessed',
-        `${dAvgC.toFixed(1)}%`,
-        `${naCount}`,
-      ];
-      rowData.forEach((val, i) => {
-        doc.fillColor('#333333').font('Helvetica').fontSize(8).text(val, cx + 4, rowY + 6, { width: colWidths[i] - 4 });
-        cx += colWidths[i];
-      });
-      doc.moveDown(0.2);
-      rowIdx++;
-
-      if (doc.y > doc.page.height - 100) doc.addPage();
+    const out = rows.filter(r => r.out);
+    if (out.length) {
+      heading(doc, 'Left out of the assessment');
+      table(doc, [{ title: 'Section', width: 95 }, { title: 'Sub domain', width: 175 }, { title: 'Reason', width: 225 }],
+        out.map(r => [sections[r.sub.id], r.sub.name, statement[r.sub.id]?.justification || statement[r.domain.id]?.justification || 'No reason written']));
     }
 
-    // Remediation table
-    if (remItems.length > 0) {
-      doc.addPage();
-      doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(14).text('Remediation Plan');
-      doc.moveDown(0.5);
-
-      const PRIORITY_COLORS = { critical: '#dc2626', high: '#ea580c', medium: '#d97706', low: '#16a34a' };
-
-      for (const item of remItems) {
-        if (doc.y > doc.page.height - 130) doc.addPage();
-        const startY = doc.y;
-        doc.rect(50, startY, 495, 14).fill(NAVY);
-        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
-          .text(`${item.subdomain_id} — ${item.subdomain_name}`, 58, startY + 3)
-          .text(`[${(item.priority || 'medium').toUpperCase()}]`, 450, startY + 3);
-        doc.moveDown(0.1);
-        doc.fillColor('#333333').font('Helvetica').fontSize(8)
-          .text(`Gap: ${item.gap_description}`, 58, doc.y, { width: 435 });
-        const detailY = doc.y;
-        doc.text(`Owner: ${item.owner || '—'}  |  Target: ${item.target_date || '—'}  |  Status: ${item.status}`, 58, detailY + 4, { width: 435 });
-        doc.text(`Maturity: L${item.current_maturity} → L${item.target_maturity}  |  Compliance: ${item.current_compliance}% → ${item.target_compliance}%`, 58, doc.y + 4);
-        doc.rect(50, startY, 495, doc.y - startY + 8).stroke('#dddddd');
-        doc.moveDown(0.8);
-      }
+    if (gaps.length) {
+      heading(doc, 'Plan');
+      table(doc, [{ title: 'Section', width: 75 }, { title: 'Gap', width: 165 }, { title: 'Priority', width: 50 }, { title: 'Owner', width: 73 }, { title: 'Due', width: 64 }, { title: 'Status', width: 68 }],
+        gaps.map(g => [sections[g.subdomain_id] || g.subdomain_id, latin(g.gap_description) + (g.notes ? `\n${latin(g.notes)}` : ''),
+          PRIORITY[g.priority] || g.priority, g.owner || '', (g.target_date || '') + (isLate(g) ? '\nlate' : ''), STATUS[g.status] || g.status]));
     }
 
+    heading(doc, 'How the figures are worked out', 70);
+    doc.font('Helvetica').fontSize(9).fillColor(INK).text(
+      'A sub domain counts once a level is set for it, and maturity and compliance are the averages of the sub domains that count. ' +
+      'What the statement of applicability leaves out does not count. The tier is an estimate with weights chosen for this tool. ' +
+      'The Central Bank of Kuwait sets the tier and accepts or refuses what is left out.', LEFT, doc.y, { width: 495, lineGap: 2 });
+
+    const pages = doc.bufferedPageRange();
+    for (let i = 0; i < pages.count; i++) {
+      doc.switchToPage(i);
+      doc.page.margins.bottom = 0;
+      doc.font('Helvetica').fontSize(8).fillColor(SOFT)
+        .text('Made with the CORF Compliance Tool, which does not represent the Central Bank of Kuwait.', LEFT, 804, { width: 420, lineBreak: false })
+        .text(`Page ${i + 1} of ${pages.count}`, 445, 804, { width: 100, align: 'right', lineBreak: false });
+    }
     doc.end();
   } catch (err) {
     console.error(err);
@@ -152,242 +181,153 @@ router.get('/pdf', async (req, res) => {
   }
 });
 
-// ─── EXCEL REPORT ─────────────────────────────────────────────────────────────
+// Excel
+
+const argb = hex => ({ argb: 'FF' + hex.slice(1).toUpperCase() });
+const fill = hex => ({ type: 'pattern', pattern: 'solid', fgColor: argb(hex) });
+const TINT = { critical: '#f3c6c0', high: '#fbdcc0', medium: '#fff0dc', low: '#e4ede6' };
+
+function sheet(wb, name, columns) {
+  const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = columns.map(([header, key, width]) => ({ header, key, width }));
+  const head = ws.getRow(1);
+  head.height = 22;
+  for (let c = 1; c <= columns.length; c++) {
+    const cell = head.getCell(c);
+    cell.fill = fill(MAIN);
+    cell.font = { bold: true, color: argb('#ffffff') };
+    cell.alignment = { vertical: 'middle' };
+  }
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  return ws;
+}
+
+const settle = ws => ws.eachRow((row, i) => { if (i > 1) row.eachCell(c => { c.alignment = { vertical: 'top', wrapText: true }; }); });
+
 router.get('/excel', async (req, res) => {
   try {
-    const engagement = db.prepare('SELECT * FROM engagements WHERE id = ?').get(req.params.engagementId);
-    if (!engagement) return res.status(404).json({ error: 'Engagement not found' });
-
-    const assessments = db.prepare('SELECT * FROM assessments WHERE engagement_id = ?').all(req.params.engagementId);
-    const remItems = db.prepare('SELECT * FROM remediation WHERE engagement_id = ? ORDER BY priority').all(req.params.engagementId);
-    const soaItems = db.prepare('SELECT * FROM soa WHERE engagement_id = ?').all(req.params.engagementId);
-    const profile = db.prepare('SELECT * FROM risk_profiles WHERE engagement_id = ?').get(req.params.engagementId);
-    const aMap = Object.fromEntries(assessments.map(a => [a.subdomain_id, a]));
-    const soaMap = Object.fromEntries(soaItems.map(s => [s.ref_id, s]));
+    const d = load(req.params.engagementId);
+    if (!d) return res.status(404).json({ error: 'Engagement not found' });
+    const { engagement: e, overall, byBaseline, rows, statement, gaps, profile, sections } = d;
 
     const wb = new ExcelJS.Workbook();
     wb.creator = 'CORF Compliance Tool';
     wb.created = new Date();
 
-    const NAVY = { argb: 'FF0A1F3C' };
-    const GOLD = { argb: 'FFC8A84B' };
-    const WHITE = { argb: 'FFFFFFFF' };
-    const LIGHT_BLUE = { argb: 'FFE8F0FA' };
-    const GREEN = { argb: 'FF22c55e' };
-    const YELLOW = { argb: 'FFEAB308' };
-    const RED = { argb: 'FFEF4444' };
-    const ORANGE = { argb: 'FFF97316' };
-
-    const headerStyle = (ws, row, cols) => {
-      for (let c = 1; c <= cols; c++) {
-        const cell = row.getCell(c);
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: NAVY };
-        cell.font = { bold: true, color: WHITE, size: 10 };
-        cell.alignment = { vertical: 'middle', wrapText: true };
-        cell.border = { bottom: { style: 'medium', color: { argb: 'FFC8A84B' } } };
-      }
-    };
-
-    // ── Sheet 1: Dashboard ──────────────────────────────────────────────────
-    const wsDash = wb.addWorksheet('Dashboard', { properties: { tabColor: { argb: 'FFC8A84B' } } });
-    wsDash.columns = [{ width: 35 }, { width: 25 }, { width: 20 }, { width: 20 }, { width: 20 }];
-
-    const titleRow = wsDash.addRow(['CBK CORF Compliance Report — ' + engagement.entity_name]);
-    titleRow.getCell(1).font = { bold: true, size: 14, color: GOLD };
-    titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: NAVY };
-    wsDash.mergeCells('A1:E1');
-    wsDash.addRow(['Engagement', engagement.name, '', 'Assessor', engagement.assessor || 'N/A']);
-    wsDash.addRow(['Entity Type', engagement.entity_type, '', 'Status', engagement.status]);
-    wsDash.addRow(['Generated', new Date().toISOString().split('T')[0], '', 'CORF Version', '1.0 — Dec 2025']);
-    wsDash.addRow([]);
-
-    const applicable = assessments.filter(a => a.status === 'applicable');
-    const assessed = applicable.filter(a => a.maturity_level > 0);
-    const avgMaturity = assessed.length ? assessed.reduce((s, a) => s + a.maturity_level, 0) / assessed.length : 0;
-    const avgCompliance = applicable.length ? applicable.reduce((s, a) => s + a.compliance_pct, 0) / applicable.length : 0;
-
-    const summRow = wsDash.addRow(['METRIC', 'VALUE', '', 'METRIC', 'VALUE']);
-    headerStyle(wsDash, summRow, 5);
-
-    const summData = [
-      ['Overall Maturity', `${avgMaturity.toFixed(2)} / 5`],
-      ['Average Compliance', `${avgCompliance.toFixed(1)}%`],
-      ['Sub-domains Assessed', `${assessed.length} / ${applicable.length}`],
-      ['Supervisory Tier', profile?.calculated_tier ? `Tier ${profile.calculated_tier}` : 'Not Profiled'],
-      ['Open Gaps', `${remItems.filter(r => r.status !== 'completed').length}`],
-      ['Critical Gaps', `${remItems.filter(r => r.priority === 'critical').length}`],
-    ];
-    for (let i = 0; i < summData.length; i += 2) {
-      const row = wsDash.addRow([summData[i][0], summData[i][1], '', summData[i + 1]?.[0] || '', summData[i + 1]?.[1] || '']);
+    const first = wb.addWorksheet('Summary');
+    first.columns = [{ width: 34 }, { width: 46 }, { width: 14 }, { width: 14 }, { width: 14 }];
+    const title = first.addRow([e.entity_name]);
+    title.height = 28;
+    title.getCell(1).font = { bold: true, size: 16, color: argb(MAIN) };
+    first.addRow([e.name]).getCell(1).font = { color: argb(SOFT) };
+    first.addRow([]);
+    const open = gaps.filter(isOpen);
+    for (const [label, value] of [
+      ['Framework', 'CORF version 1.0, Central Bank of Kuwait, December 2025'],
+      ['Entity', ENTITY[e.entity_type] || e.entity_type],
+      ['Assessor', e.assessor || ''],
+      ['Report date', today()],
+      ['Maturity, of 5', overall.assessed ? Number(overall.avgMaturity.toFixed(2)) : 'Not assessed'],
+      ['Compliance, in percent', overall.assessed ? Number(overall.avgCompliance.toFixed(1)) : 'Not assessed'],
+      ['Sub domains assessed', `${overall.assessed} of ${overall.total}`],
+      ['Sub domains left out', overall.excluded],
+      ['Supervisory tier, an estimate', profile?.calculated_tier ? `Tier ${profile.calculated_tier}` : 'No profile yet'],
+      ['Gaps still open', open.length],
+      ['Critical gaps still open', open.filter(g => g.priority === 'critical').length],
+      ['Gaps past their date', gaps.filter(isLate).length],
+    ]) {
+      const row = first.addRow([label, value]);
       row.getCell(1).font = { bold: true };
-      row.getCell(4).font = { bold: true };
+      row.getCell(2).alignment = { horizontal: 'left' };
     }
-
-    // ── Sheet 2: Assessment Results ─────────────────────────────────────────
-    const wsAssess = wb.addWorksheet('Assessment Results', { properties: { tabColor: { argb: 'FF3B82F6' } } });
-    wsAssess.columns = [
-      { header: 'Baseline', key: 'baseline', width: 12 },
-      { header: 'Domain ID', key: 'domain_id', width: 10 },
-      { header: 'Domain Name', key: 'domain_name', width: 32 },
-      { header: 'Sub-domain ID', key: 'subdomain_id', width: 14 },
-      { header: 'Sub-domain Name', key: 'subdomain_name', width: 48 },
-      { header: 'Controls', key: 'controls', width: 10 },
-      { header: 'Status', key: 'status', width: 14 },
-      { header: 'Maturity Level', key: 'maturity_level', width: 14 },
-      { header: 'Maturity Label', key: 'maturity_label', width: 16 },
-      { header: 'Compliance %', key: 'compliance_pct', width: 14 },
-      { header: 'Evidence', key: 'evidence', width: 30 },
-      { header: 'Notes', key: 'notes', width: 30 },
-      { header: 'Assessed By', key: 'assessed_by', width: 16 },
-      { header: 'Assessed At', key: 'assessed_at', width: 16 },
-    ];
-    headerStyle(wsAssess, wsAssess.getRow(1), 14);
-
-    for (const domain of ALL_DOMAINS) {
-      for (const sub of domain.subdomains.filter(s => !s.linked)) {
-        const a = aMap[sub.id];
-        const row = wsAssess.addRow({
-          baseline: domain.baseline.toUpperCase(),
-          domain_id: domain.id,
-          domain_name: domain.name,
-          subdomain_id: sub.id,
-          subdomain_name: sub.name,
-          controls: sub.controls,
-          status: a?.status || 'not_assessed',
-          maturity_level: a?.maturity_level || 0,
-          maturity_label: MATURITY_LABELS[a?.maturity_level || 0],
-          compliance_pct: a?.compliance_pct || 0,
-          evidence: a?.evidence || '',
-          notes: a?.notes || '',
-          assessed_by: a?.assessed_by || '',
-          assessed_at: a?.assessed_at || '',
-        });
-        // Color code by maturity
-        const ml = a?.maturity_level || 0;
-        const mColors = [null, 'FFEF4444', 'FFF97316', 'FFEAB308', 'FF22C55E', 'FF3B82F6'];
-        if (mColors[ml]) {
-          row.getCell('maturity_level').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: mColors[ml] } };
-          row.getCell('maturity_level').font = { color: WHITE, bold: true };
-          row.getCell('maturity_label').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: mColors[ml] } };
-          row.getCell('maturity_label').font = { color: WHITE };
-        }
-        if (a?.status === 'na') row.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0F0F0' } }; });
-      }
+    first.addRow([]);
+    const head = first.addRow(['Baseline', 'Assessed', 'Maturity', 'Compliance %', 'Left out']);
+    head.eachCell(c => { c.fill = fill(MAIN); c.font = { bold: true, color: argb('#ffffff') }; });
+    for (const b of BASELINES) {
+      const s = byBaseline[b.key];
+      first.addRow([b.name, `${s.assessed} of ${s.total}`, s.assessed ? Number(s.avgMaturity.toFixed(2)) : '', s.assessed ? Number(s.avgCompliance.toFixed(1)) : '', s.excluded]);
     }
-    wsAssess.autoFilter = { from: 'A1', to: 'N1' };
+    first.addRow([]);
+    first.addRow(['Made with the CORF Compliance Tool, which does not represent the Central Bank of Kuwait.']).getCell(1).font = { color: argb(SOFT) };
 
-    // ── Sheet 3: SoA ────────────────────────────────────────────────────────
-    const wsSoa = wb.addWorksheet('Statement of Applicability', { properties: { tabColor: { argb: 'FF10B981' } } });
-    wsSoa.columns = [
-      { header: 'Baseline', key: 'baseline', width: 12 },
-      { header: 'Ref ID', key: 'ref_id', width: 12 },
-      { header: 'Level', key: 'ref_level', width: 12 },
-      { header: 'Name', key: 'name', width: 50 },
-      { header: 'Applicable', key: 'applicable', width: 14 },
-      { header: 'Justification (if N/A)', key: 'justification', width: 50 },
-      { header: 'Approved By', key: 'approved_by', width: 16 },
-    ];
-    headerStyle(wsSoa, wsSoa.getRow(1), 7);
-
-    for (const domain of ALL_DOMAINS) {
-      const ds = soaMap[domain.id];
-      const dRow = wsSoa.addRow({
-        baseline: domain.baseline.toUpperCase(), ref_id: domain.id, ref_level: 'Domain',
-        name: `${domain.icon} ${domain.name}`, applicable: ds?.applicable === 0 ? 'Not Applicable' : 'Applicable',
-        justification: ds?.justification || '', approved_by: ds?.approved_by || '',
+    const results = sheet(wb, 'Assessment', [
+      ['Baseline', 'baseline', 24], ['Section', 'section', 10], ['Domain', 'domain', 34], ['Sub domain', 'sub', 44],
+      ['Controls', 'controls', 10], ['PDF page', 'page', 10], ['Applies', 'applies', 10], ['Level', 'level', 8], ['Level name', 'label', 14],
+      ['Compliance %', 'pct', 14], ['Evidence', 'evidence', 36], ['Notes', 'notes', 36], ['Assessed by', 'by', 18], ['Assessed on', 'on', 14],
+    ]);
+    for (const r of rows) {
+      const a = r.result || {};
+      const rated = !r.out && a.maturity_level > 0;
+      const row = results.addRow({
+        baseline: BASELINES.find(b => b.key === r.baseline).name, section: r.sub.section, domain: r.domain.name, sub: r.sub.name,
+        controls: r.sub.controls, page: r.sub.page, applies: r.out ? 'No' : 'Yes',
+        level: rated ? a.maturity_level : '', label: r.out ? 'Left out' : LEVEL[a.maturity_level || 0], pct: rated ? a.compliance_pct : '',
+        evidence: a.evidence || '', notes: a.notes || '', by: a.assessed_by || '', on: (a.assessed_at || '').slice(0, 10),
       });
-      dRow.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: LIGHT_BLUE }; c.font = { bold: true }; });
-      if (ds?.applicable === 0) dRow.getCell('applicable').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+      if (r.out) row.eachCell(c => { c.font = { color: argb(SOFT) }; });
+      else if (rated && a.maturity_level < 3) row.getCell('level').fill = row.getCell('label').fill = fill('#fbdcc0');
+    }
+    settle(results);
 
-      for (const sub of domain.subdomains.filter(s => !s.linked)) {
-        const ss = soaMap[sub.id];
-        const sRow = wsSoa.addRow({
-          baseline: domain.baseline.toUpperCase(), ref_id: sub.id, ref_level: 'Sub-domain',
-          name: `    ↳ ${sub.name}`, applicable: ss?.applicable === 0 ? 'Not Applicable' : 'Applicable',
-          justification: ss?.justification || '', approved_by: ss?.approved_by || '',
-        });
-        if (ss?.applicable === 0) {
-          sRow.getCell('applicable').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
-          sRow.getCell('justification').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF9C4' } };
+    const soa = sheet(wb, 'Statement of Applicability', [
+      ['Baseline', 'baseline', 24], ['Section', 'section', 10], ['Kind', 'kind', 12], ['Name', 'name', 52],
+      ['Applies', 'applies', 10], ['Reason if it does not', 'why', 56], ['Approved by', 'by', 20],
+    ]);
+    for (const b of BASELINES) {
+      for (const domain of b.domains) {
+        const own = rows.filter(r => r.domain.id === domain.id);
+        if (!own.length) continue;
+        const ds = statement[domain.id];
+        const row = soa.addRow({ baseline: b.name, section: domain.section, kind: 'Domain', name: domain.name,
+          applies: ds?.applicable === 0 ? 'No' : 'Yes', why: ds?.justification || '', by: ds?.approved_by || '' });
+        row.eachCell(c => { c.fill = fill(PAPER); c.font = { bold: true }; });
+        for (const r of own) {
+          const s = statement[r.sub.id];
+          const line = soa.addRow({ baseline: b.name, section: r.sub.section, kind: 'Sub domain', name: r.sub.name,
+            applies: r.out ? 'No' : 'Yes', why: s?.justification || (ds?.applicable === 0 ? 'With its domain' : ''), by: s?.approved_by || '' });
+          if (r.out && !s?.justification && ds?.applicable !== 0) line.getCell('why').fill = fill('#fff0dc');
         }
       }
     }
+    settle(soa);
 
-    // ── Sheet 4: Remediation Plan ───────────────────────────────────────────
-    const wsRem = wb.addWorksheet('Remediation Plan', { properties: { tabColor: { argb: 'FFEF4444' } } });
-    wsRem.columns = [
-      { header: 'Baseline', key: 'baseline', width: 10 },
-      { header: 'Domain', key: 'domain_id', width: 10 },
-      { header: 'Sub-domain', key: 'subdomain_id', width: 12 },
-      { header: 'Sub-domain Name', key: 'subdomain_name', width: 40 },
-      { header: 'Gap Description', key: 'gap_description', width: 50 },
-      { header: 'Priority', key: 'priority', width: 12 },
-      { header: 'Status', key: 'status', width: 16 },
-      { header: 'Owner', key: 'owner', width: 18 },
-      { header: 'Target Date', key: 'target_date', width: 14 },
-      { header: 'Current Maturity', key: 'current_maturity', width: 16 },
-      { header: 'Target Maturity', key: 'target_maturity', width: 16 },
-      { header: 'Current Compliance%', key: 'current_compliance', width: 20 },
-      { header: 'Target Compliance%', key: 'target_compliance', width: 20 },
-      { header: 'Actions', key: 'actions', width: 50 },
-      { header: 'Notes', key: 'notes', width: 30 },
-    ];
-    headerStyle(wsRem, wsRem.getRow(1), 15);
-
-    const priorityColors = { critical: 'FFDC2626', high: 'FFEA580C', medium: 'FFD97706', low: 'FF16A34A' };
-
-    for (const item of remItems) {
-      let actions = '';
-      try { actions = JSON.parse(item.actions || '[]').join('; '); } catch {}
-      const row = wsRem.addRow({
-        baseline: item.baseline.toUpperCase(), domain_id: item.domain_id, subdomain_id: item.subdomain_id,
-        subdomain_name: item.subdomain_name, gap_description: item.gap_description,
-        priority: (item.priority || 'medium').toUpperCase(), status: item.status,
-        owner: item.owner || '', target_date: item.target_date || '',
-        current_maturity: item.current_maturity, target_maturity: item.target_maturity,
-        current_compliance: item.current_compliance, target_compliance: item.target_compliance,
-        actions, notes: item.notes || '',
+    const plan = sheet(wb, 'Plan', [
+      ['Section', 'section', 18], ['Sub domain', 'sub', 40], ['Gap', 'gap', 54], ['Priority', 'priority', 11], ['Status', 'status', 15],
+      ['Owner', 'owner', 22], ['Due', 'due', 12], ['Late', 'late', 8], ['Level now', 'now', 11], ['Level wanted', 'want', 13],
+      ['Compliance now %', 'pnow', 18], ['Compliance wanted %', 'pwant', 20], ['Actions and notes', 'notes', 50],
+    ]);
+    for (const g of gaps) {
+      let actions = [];
+      try { actions = JSON.parse(g.actions || '[]') || []; } catch { /* kept as empty */ }
+      const row = plan.addRow({
+        section: sections[g.subdomain_id] || g.subdomain_id, sub: g.subdomain_name, gap: g.gap_description,
+        priority: PRIORITY[g.priority] || g.priority, status: STATUS[g.status] || g.status, owner: g.owner || '', due: g.target_date || '', late: isLate(g) ? 'Late' : '',
+        now: g.current_maturity, want: g.target_maturity, pnow: g.current_compliance, pwant: g.target_compliance, notes: [...actions, g.notes].filter(Boolean).join('\n'),
       });
-      const pColor = priorityColors[item.priority] || 'FFD97706';
-      row.getCell('priority').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: pColor } };
-      row.getCell('priority').font = { color: WHITE, bold: true };
-      if (item.status === 'completed') row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: GREEN };
+      if (isOpen(g) && TINT[g.priority]) row.getCell('priority').fill = fill(TINT[g.priority]);
     }
-    wsRem.autoFilter = { from: 'A1', to: 'O1' };
+    settle(plan);
 
-    // ── Sheet 5: Risk Profile ───────────────────────────────────────────────
-    const wsRisk = wb.addWorksheet('Risk Profile & Tier', { properties: { tabColor: { argb: 'FFC8A84B' } } });
-    wsRisk.columns = [{ width: 35 }, { width: 30 }];
-    wsRisk.addRow(['INHERENT RISK PROFILE', '']).getCell(1).font = { bold: true, size: 13, color: GOLD };
-    wsRisk.addRow([]);
-    const riskFields = [
-      ['Total Assets (KWD M)', profile?.total_assets],
-      ['Market Share (%)', profile?.market_share],
-      ['Branches / Channels', profile?.branches],
-      ['Customer Base (thousands)', profile?.customers],
-      ['Services Breadth', profile?.services_breadth],
-      ['Designated FMI Operator', profile?.is_fmi ? 'Yes' : 'No'],
-      ['Cloud Adoption Level', profile?.cloud_adoption],
-      ['AI/ML Usage', profile?.ai_ml_usage],
-      ['Third-Party Dependencies', profile?.third_party_deps],
-      ['Regulatory/Audit History', profile?.cyber_history],
-      ['Dedicated Cyber Workforce (FTEs)', profile?.cyber_workforce],
-      ['', ''],
-      ['CALCULATED SUPERVISORY TIER', profile?.calculated_tier ? `TIER ${profile.calculated_tier}` : 'Not Calculated'],
-    ];
-    for (const [label, val] of riskFields) {
-      const row = wsRisk.addRow([label, val ?? '']);
-      row.getCell(1).font = { bold: true };
-      if (label === 'CALCULATED SUPERVISORY TIER') {
-        row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: NAVY };
-        row.getCell(1).font = { bold: true, color: WHITE };
-        row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: GOLD };
-        row.getCell(2).font = { bold: true, size: 14 };
-      }
-    }
+    const risk = sheet(wb, 'Risk profile', [['Question', 'q', 44], ['Answer', 'a', 44], ['Counted in the estimate', 'c', 24]]);
+    for (const [q, a, c = 'Yes'] of [
+      ['Total assets, in millions of dinars', profile?.total_assets],
+      ['Market share, in percent', profile?.market_share],
+      ['Branches and channels', profile?.branches, 'No'],
+      ['Customers, in thousands', profile?.customers],
+      ['Services', SERVICES[profile?.services_breadth]],
+      ['Designated financial market infrastructure', profile && (profile.is_fmi ? 'Yes' : 'No')],
+      ['Use of cloud', USE[profile?.cloud_adoption]],
+      ['Use of artificial intelligence', USE[profile?.ai_ml_usage]],
+      ['Reliance on third parties', USE[profile?.third_party_deps]],
+      ['Findings and incidents', HISTORY[profile?.cyber_history]],
+      ['Full time cybersecurity staff', profile?.cyber_workforce, 'No'],
+      ['Notes', profile?.notes, 'No'],
+    ]) risk.addRow({ q, a: a ?? '', c });
+    const tier = risk.addRow({ q: 'Supervisory tier, an estimate', a: profile?.calculated_tier ? `Tier ${profile.calculated_tier}` : 'No profile yet', c: '' });
+    tier.eachCell(c => { c.font = { bold: true, color: argb(MAIN) }; });
+    settle(risk);
 
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="CORF-Report-${engagement.entity_name.replace(/\s+/g, '-')}.xlsx"`);
+    sendAs(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', e.entity_name, 'xlsx');
     await wb.xlsx.write(res);
     res.end();
   } catch (err) {

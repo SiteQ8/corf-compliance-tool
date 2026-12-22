@@ -1,189 +1,120 @@
-// ── Statement of Applicability ─────────────────────────────────────────────
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import * as api from '../api/client';
 import { useToast } from '../App';
+import { BASELINES, byBaseline } from '../corf';
+import { Loading } from './Parts';
 
-const BASELINES_META = [
-  { key: 'cyber', label: 'Cyber Resilience Baselines',      color: '#3b82f6' },
-  { key: 'or',    label: 'Operational Resilience Baselines', color: '#22c55e' },
-  { key: 'tprm',  label: 'TPRM Baselines',                   color: '#8b5cf6' },
-];
-
-export function SoABuilder({ engagement }) {
+export default function SoABuilder({ engagement }) {
   const toast = useToast();
-  const [domains, setDomains] = useState({});
-  const [soaMap, setSoaMap] = useState({});
-  const [justifications, setJustifications] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [filter, setFilter] = useState('all'); // 'all' | 'na' | 'applicable'
+  const [domains, setDomains] = useState(null);
+  const [rows, setRows] = useState({});
+  const [marked, setMarked] = useState({}); // set as not applicable in the assessment itself
+  const [onlyOut, setOnlyOut] = useState(false);
+  const timers = useRef({});
+  const waiting = useRef({});
 
   useEffect(() => {
-    setLoading(true);
-    Promise.all([api.getCorfData(), api.getSoa(engagement.id)])
-      .then(([corfData, soaItems]) => {
-        setDomains({ cyber: corfData.CYBER_DOMAINS, or: corfData.OR_DOMAINS, tprm: corfData.TPRM_DOMAINS });
-        const m = {};
-        const j = {};
-        for (const s of soaItems) {
-          m[s.ref_id] = s.applicable === 0 ? false : true;
-          if (s.justification) j[s.ref_id] = s.justification;
-        }
-        setSoaMap(m);
-        setJustifications(j);
+    Promise.all([api.getCorfData(), api.getSoa(engagement.id), api.getAssessments(engagement.id)])
+      .then(([corf, soa, results]) => {
+        setRows(Object.fromEntries(soa.map(r => [r.ref_id, { applicable: r.applicable !== 0, justification: r.justification || '' }])));
+        setMarked(Object.fromEntries(results.filter(r => r.status === 'na').map(r => [r.subdomain_id, r])));
+        setDomains(byBaseline(corf));
       })
-      .catch(() => toast('Failed to load SoA data', 'error'))
-      .finally(() => setLoading(false));
-  }, [engagement.id]);
+      .catch(() => toast('The statement could not be loaded', 'error'));
+  }, [engagement.id, toast]);
 
-  const getApplicable = (id) => soaMap[id] !== false;
+  // A reason still waiting to be saved goes out when the screen is left.
+  useEffect(() => () => Object.values(waiting.current).forEach(send => send()), []);
 
-  const toggle = async (id, level, baseline) => {
-    const newVal = !getApplicable(id);
-    setSoaMap(p => ({ ...p, [id]: newVal }));
-    try {
-      await api.upsertSoa(engagement.id, id, { ref_level: level, baseline, applicable: newVal, justification: justifications[id] || null });
-    } catch { toast('Failed to save SoA', 'error'); }
+  if (!domains) return <Loading />;
+
+  const applies = id => rows[id]?.applicable !== false && !marked[id];
+  const reason = id => rows[id]?.justification || '';
+
+  const save = async (id, level, baseline, row) => {
+    try { await api.upsertSoa(engagement.id, id, { ref_level: level, baseline, ...row, justification: row.justification || null }); }
+    catch { toast('The last change to the statement was not saved', 'error'); }
   };
 
-  const updateJustification = async (id, val) => {
-    setJustifications(p => ({ ...p, [id]: val }));
-    setTimeout(async () => {
-      try { await api.upsertSoa(engagement.id, id, { ref_level: 'subdomain', applicable: getApplicable(id), justification: val }); }
-      catch {}
-    }, 800);
-  };
-
-  const exportSoA = async () => {
-    setSaving(true);
-    const items = [];
-    for (const [bKey, domList] of Object.entries(domains)) {
-      for (const domain of domList) {
-        items.push({ ref_id: domain.id, ref_level: 'domain', baseline: bKey, applicable: getApplicable(domain.id), justification: justifications[domain.id] || null });
-        for (const sub of domain.subdomains.filter(s => !s.linked)) {
-          items.push({ ref_id: sub.id, ref_level: 'subdomain', baseline: bKey, applicable: getApplicable(sub.id), justification: justifications[sub.id] || null });
-        }
-      }
+  const toggle = (id, level, baseline) => {
+    const row = { applicable: !applies(id), justification: reason(id) };
+    setRows(p => ({ ...p, [id]: row }));
+    save(id, level, baseline, row);
+    if (marked[id] && row.applicable) {
+      api.upsertAssessment(engagement.id, id, { ...marked[id], status: 'applicable' }).catch(() => toast('The assessment was not updated', 'error'));
+      setMarked(({ [id]: _, ...rest }) => rest);
     }
-    try {
-      await api.bulkUpsertSoa(engagement.id, items);
-      toast('SoA saved successfully', 'success');
-    } catch { toast('Failed to save SoA', 'error'); }
-    finally { setSaving(false); }
   };
 
-  if (loading) return <div className="empty-state"><div className="spinner" style={{ fontSize: 32 }}>◌</div></div>;
+  const write = (id, level, baseline, justification) => {
+    const row = { applicable: false, justification };
+    setRows(p => ({ ...p, [id]: row }));
+    clearTimeout(timers.current[id]);
+    waiting.current[id] = () => { delete waiting.current[id]; clearTimeout(timers.current[id]); save(id, level, baseline, row); };
+    timers.current[id] = setTimeout(waiting.current[id], 500);
+  };
 
-  const naCount = Object.values(soaMap).filter(v => v === false).length;
+  const all = BASELINES.flatMap(b => domains[b.key].flatMap(d => d.subdomains.filter(s => !s.linked).map(s => ({ d, s }))));
+  const out = all.filter(({ d, s }) => !applies(d.id) || !applies(s.id));
+  const bare = out.filter(({ d, s }) => !(applies(d.id) ? reason(s.id) : reason(d.id)));
+
+  const line = (item, level, b, parentOut) => {
+    const yes = applies(item.id);
+    return (
+      <tr key={item.id} className={[level === 'domain' && 'whole', !(yes && !parentOut) && 'out'].filter(Boolean).join(' ') || undefined}>
+        <td className="ref">{item.section}</td>
+        <td>{item.name}</td>
+        <td>
+          {parentOut ? 'Left out with its domain' : (
+            <div className="switch" role="group" aria-label={item.name}>
+              <button aria-pressed={yes} onClick={() => !yes && toggle(item.id, level, b)}>Applies</button>
+              <button aria-pressed={!yes} onClick={() => yes && toggle(item.id, level, b)}>Does not</button>
+            </div>
+          )}
+        </td>
+        <td>
+          {!yes && !parentOut && <input className={reason(item.id) ? '' : 'needed'} value={reason(item.id)} onChange={e => write(item.id, level, b, e.target.value)}
+            placeholder="Write the reason" aria-label={`Why ${item.name} does not apply`} dir="auto" />}
+        </td>
+      </tr>
+    );
+  };
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1 className="section-heading">Statement of Applicability</h1>
-          <p className="section-sub">Formal declaration of applicable CORF domains. Submit to CBK before any assessment.</p>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <span className="badge badge-red">{naCount} marked N/A</span>
-          <button className="btn btn-secondary" onClick={() => setFilter(f => f === 'na' ? 'all' : 'na')}>
-            {filter === 'na' ? 'Show All' : 'Show N/A Only'}
-          </button>
-          <button className="btn btn-primary" onClick={exportSoA} disabled={saving}>{saving ? '⏳' : '💾'} Save SoA</button>
-        </div>
+    <>
+      <h1>Statement of Applicability</h1>
+      <p className="intro">Say what applies to the entity and give a reason for each thing left out. The statement goes to the Central Bank of Kuwait before the assessment.</p>
+      <div className="aside">
+        <p>Accepted grounds for leaving something out: the entity does not offer the service, the group runs the function centrally, or the law prevents doing it locally. The Central Bank of Kuwait can refuse an exclusion that is not well supported.</p>
       </div>
 
-      <div className="warning-box" style={{ marginBottom: 20 }}>
-        <strong>⚠️ CBK Regulatory Note:</strong> Exclusions must be formally justified. Acceptable grounds: entity does not offer relevant services; function implemented centrally at group level; legal constraints prevent local implementation. CBK reserves the right to reject insufficiently substantiated exclusions.
+      <div className="controls">
+        <p className="sum">{out.length ? `${out.length} of ${all.length} sub domains left out${bare.length ? `, ${bare.length} still without a reason` : ', each with its reason'}` : `All ${all.length} sub domains apply`}</p>
+        {(out.length > 0 || onlyOut) && <button className="btn small" aria-pressed={onlyOut} onClick={() => setOnlyOut(p => !p)}>{onlyOut ? 'Show everything' : 'Show what is left out'}</button>}
       </div>
 
-      {BASELINES_META.map(bm => {
-        const domList = domains[bm.key] || [];
+      {BASELINES.map(b => {
+        const list = domains[b.key]
+          .map(d => ({ d, subs: d.subdomains.filter(s => !s.linked) }))
+          .filter(({ d, subs }) => subs.length && (!onlyOut || !applies(d.id) || subs.some(s => !applies(s.id))));
+        if (!list.length) return null;
         return (
-          <div key={bm.key} style={{ marginBottom: 24 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <div style={{ width: 4, height: 20, background: bm.color, borderRadius: 2 }} />
-              <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, color: 'var(--text-primary)' }}>{bm.label}</h2>
-            </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th style={{ width: 90 }}>Ref ID</th>
-                    <th>Domain / Sub-domain</th>
-                    <th style={{ width: 150 }}>Applicability</th>
-                    <th style={{ width: 300 }}>Justification (if N/A)</th>
-                  </tr>
-                </thead>
+          <section key={b.key}>
+            <h2>{b.name}</h2>
+            <div className="scroll">
+              <table className="statement">
+                <thead><tr><th>Section</th><th>Domain or sub domain</th><th>Applies</th><th>Reason</th></tr></thead>
                 <tbody>
-                  {domList.map(domain => {
-                    const domApplicable = getApplicable(domain.id);
-                    const subRows = domain.subdomains.filter(s => !s.linked);
-                    if (filter === 'na' && domApplicable && subRows.every(s => getApplicable(s.id))) return null;
-                    return (
-                      <>
-                        <tr key={domain.id} style={{ background: 'var(--surface-2)' }}>
-                          <td><span className="mono" style={{ fontSize: 11, color: 'var(--gold-400)' }}>{domain.id}</span></td>
-                          <td><strong style={{ color: 'var(--text-primary)' }}>{domain.icon} {domain.name}</strong></td>
-                          <td>
-                            <button
-                              style={{
-                                padding: '4px 12px', borderRadius: 5, fontSize: 11, cursor: 'pointer',
-                                fontFamily: 'IBM Plex Mono', fontWeight: 600, border: '1px solid', transition: 'all 0.15s',
-                                background: domApplicable ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-                                borderColor: domApplicable ? '#22c55e' : '#ef4444',
-                                color: domApplicable ? '#22c55e' : '#ef4444',
-                              }}
-                              onClick={() => toggle(domain.id, 'domain', bm.key)}
-                            >{domApplicable ? '✓ Applicable' : '✗ Not Applicable'}</button>
-                          </td>
-                          <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                            {!domApplicable && (
-                              <input className="form-input" style={{ fontSize: 11, padding: '5px 8px' }}
-                                value={justifications[domain.id] || ''}
-                                onChange={e => updateJustification(domain.id, e.target.value)}
-                                placeholder="Provide justification..." />
-                            )}
-                          </td>
-                        </tr>
-                        {subRows.map(sub => {
-                          const subApplicable = getApplicable(sub.id);
-                          if (filter === 'na' && subApplicable) return null;
-                          return (
-                            <tr key={sub.id}>
-                              <td><span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>{sub.id}</span></td>
-                              <td style={{ paddingLeft: 28, color: 'var(--text-muted)', fontSize: 13 }}>↳ {sub.name}</td>
-                              <td>
-                                <button
-                                  style={{
-                                    padding: '3px 10px', borderRadius: 5, fontSize: 11, cursor: 'pointer',
-                                    fontFamily: 'IBM Plex Mono', border: '1px solid', transition: 'all 0.15s',
-                                    background: subApplicable ? 'transparent' : 'rgba(239,68,68,0.08)',
-                                    borderColor: subApplicable ? 'var(--border)' : '#ef4444',
-                                    color: subApplicable ? 'var(--text-muted)' : '#ef4444',
-                                  }}
-                                  onClick={() => toggle(sub.id, 'subdomain', bm.key)}
-                                >{subApplicable ? '✓' : '✗ N/A'}</button>
-                              </td>
-                              <td>
-                                {!subApplicable && (
-                                  <input className="form-input" style={{ fontSize: 11, padding: '5px 8px' }}
-                                    value={justifications[sub.id] || ''}
-                                    onChange={e => updateJustification(sub.id, e.target.value)}
-                                    placeholder="Required justification..." />
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </>
-                    );
-                  })}
+                  {list.flatMap(({ d, subs }) => [
+                    line(d, 'domain', b.key, false),
+                    ...subs.filter(s => !onlyOut || !applies(d.id) || !applies(s.id)).map(s => line(s, 'subdomain', b.key, !applies(d.id))),
+                  ])}
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         );
       })}
-    </div>
+    </>
   );
 }

@@ -1,259 +1,128 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import * as api from '../api/client';
 import { useToast } from '../App';
+import { Loading, Field } from './Parts';
 
-const TIER_INFO = {
+const TIERS = {
   1: {
-    label: 'Tier 1 — High-Impact',
-    color: '#ef4444',
-    freq: 'Annual CORF Assessment by CBK',
-    desc: 'Systemically significant entities — major domestic banks (D-SIBs), large foreign bank branches, and Financial Market Infrastructures (FMIs) operating national payment, clearing, or settlement systems. Subject to frequent and detailed CBK oversight.',
-    examples: 'Large Kuwaiti banks (D-SIBs), the national card switch, CBK-designated FMIs',
+    name: 'High impact', every: 'An assessment every year',
+    who: 'Entities the whole system depends on: the largest domestic banks, large branches of foreign banks, and market infrastructures that run national payment, clearing or settlement systems. Oversight is frequent and detailed.',
   },
   2: {
-    label: 'Tier 2 — Medium-Impact',
-    color: '#f97316',
-    freq: 'CORF Assessment every 18 months',
-    desc: 'Mid-sized entities with moderate systemic relevance, substantial market presence, and operational complexity. Subject to additional supervisory touchpoints and thematic reviews as needed.',
-    examples: 'Mid-sized banks, some foreign bank branches, larger exchange companies',
+    name: 'Medium impact', every: 'An assessment every 18 months',
+    who: 'Mid sized entities of moderate weight in the system, with a substantial presence in the market and complex operations: mid sized banks, some branches of foreign banks, larger exchange companies. More supervisory contact and thematic reviews when needed.',
   },
   3: {
-    label: 'Tier 3 — Low-Impact',
-    color: '#22c55e',
-    freq: 'CORF Assessment every 2 years',
-    desc: 'Entities with limited market share, small customer base, narrow service offerings, and lower cyber risk exposure. Unless triggered by major incidents, emerging risks, or regulatory findings.',
-    examples: 'Small exchange companies, niche finance companies, smaller service providers',
+    name: 'Low impact', every: 'An assessment every 2 years',
+    who: 'Entities with a limited market share, few customers and a narrow range of services: small exchange companies, specialised finance companies, smaller service providers. A major incident, an emerging risk or a supervisory finding can bring the assessment forward.',
   },
 };
 
-const FIELDS = [
-  { id: 'total_assets', label: 'Total Assets (KWD millions)', type: 'number', placeholder: 'e.g. 5000', dim: 'Financial Scale' },
-  { id: 'market_share', label: 'Market Share (%)', type: 'number', placeholder: 'e.g. 12.5', dim: 'Market Share' },
-  { id: 'branches', label: 'Number of Branches / Channels', type: 'number', placeholder: 'e.g. 45', dim: 'Branch Network' },
-  { id: 'customers', label: 'Customer Base (thousands)', type: 'number', placeholder: 'e.g. 250', dim: 'Customer Base' },
-  {
-    id: 'services_breadth', label: 'Breadth of Services', type: 'select', dim: 'Services',
-    options: [
-      { value: 'retail', label: 'Retail banking only' },
-      { value: 'retail_corporate', label: 'Retail + Corporate banking' },
-      { value: 'retail_corporate_investment', label: 'Retail + Corporate + Investment' },
-      { value: 'full_service', label: 'Full service incl. digital/cross-border' },
-    ]
-  },
-  {
-    id: 'cloud_adoption', label: 'Cloud Adoption Level', type: 'select', dim: 'Tech Complexity',
-    options: [
-      { value: 'none', label: 'None — fully on-premise' },
-      { value: 'low', label: 'Low — minimal cloud usage' },
-      { value: 'medium', label: 'Medium — hybrid cloud' },
-      { value: 'high', label: 'High — cloud-first strategy' },
-    ]
-  },
-  {
-    id: 'ai_ml_usage', label: 'AI / ML Usage', type: 'select', dim: 'Tech Complexity',
-    options: [
-      { value: 'none', label: 'None' },
-      { value: 'limited', label: 'Limited — experimental only' },
-      { value: 'moderate', label: 'Moderate — production use cases' },
-      { value: 'extensive', label: 'Extensive — core operations' },
-    ]
-  },
-  {
-    id: 'third_party_deps', label: 'Third-Party / Outsourcing Level', type: 'select', dim: 'Outsourcing',
-    options: [
-      { value: 'low', label: 'Low — mostly in-house' },
-      { value: 'medium', label: 'Medium — some critical services outsourced' },
-      { value: 'high', label: 'High — heavily reliant on third parties' },
-    ]
-  },
-  {
-    id: 'cyber_history', label: 'Regulatory / Audit History', type: 'select', dim: 'Supervisory History',
-    options: [
-      { value: 'clean', label: 'Clean — no material findings' },
-      { value: 'minor_findings', label: 'Minor findings — addressed' },
-      { value: 'material_findings', label: 'Material findings — in remediation' },
-      { value: 'incidents', label: 'Cyber incidents / significant weaknesses' },
-    ]
-  },
-  { id: 'cyber_workforce', label: 'Dedicated Cyber Workforce (FTEs)', type: 'number', placeholder: 'e.g. 35', dim: 'Cyber Workforce' },
-];
+const CHOICES = {
+  services_breadth: ['Services', [['retail', 'Retail only'], ['retail_corporate', 'Retail and corporate'], ['retail_corporate_investment', 'Retail, corporate and investment'], ['full_service', 'Full service, digital and cross border']]],
+  cloud_adoption: ['Use of cloud', [['none', 'None, everything on premises'], ['low', 'Low'], ['medium', 'Medium, a mix of both'], ['high', 'High, cloud comes first']]],
+  ai_ml_usage: ['Use of artificial intelligence', [['none', 'None'], ['limited', 'Limited, experiments only'], ['moderate', 'Moderate, some in production'], ['extensive', 'Extensive, in core operations']]],
+  third_party_deps: ['Reliance on third parties', [['low', 'Low, mostly in house'], ['medium', 'Medium, some critical services'], ['high', 'High']]],
+  cyber_history: ['Findings and incidents', [['clean', 'No material findings'], ['minor_findings', 'Minor findings, closed'], ['material_findings', 'Material findings, still open'], ['incidents', 'Incidents or significant weaknesses']]],
+};
 
-function calcTier(f) {
+// The same table as tierOf in backend/data/scores.js. The weights are this tool's own.
+function estimate(p) {
   let score = 0;
-  if (f.total_assets > 5000) score += 3; else if (f.total_assets > 1000) score += 2; else if (f.total_assets > 0) score += 1;
-  if (f.market_share > 15) score += 3; else if (f.market_share > 5) score += 2; else if (f.market_share > 0) score += 1;
-  if (f.is_fmi) score += 3;
-  if (f.cloud_adoption === 'high') score += 2; else if (f.cloud_adoption === 'medium') score += 1;
-  if (f.ai_ml_usage === 'extensive') score += 2; else if (f.ai_ml_usage === 'moderate') score += 1;
-  if (f.third_party_deps === 'high') score += 2; else if (f.third_party_deps === 'medium') score += 1;
-  if (f.cyber_history === 'incidents') score += 3; else if (f.cyber_history === 'material_findings') score += 2; else if (f.cyber_history === 'minor_findings') score += 1;
-  if (f.customers > 1000) score += 2; else if (f.customers > 100) score += 1;
-  if (f.services_breadth === 'full_service') score += 2; else if (f.services_breadth === 'retail_corporate_investment') score += 1;
-  return { tier: score >= 12 ? 1 : score >= 6 ? 2 : 3, score, max: 22 };
+  if (p.total_assets > 5000) score += 3; else if (p.total_assets > 1000) score += 2; else if (p.total_assets > 0) score += 1;
+  if (p.market_share > 15) score += 3; else if (p.market_share > 5) score += 2; else if (p.market_share > 0) score += 1;
+  if (p.customers > 1000) score += 2; else if (p.customers > 100) score += 1;
+  if (p.services_breadth === 'full_service') score += 2; else if (p.services_breadth === 'retail_corporate_investment') score += 1;
+  if (p.is_fmi) score += 3;
+  if (p.cloud_adoption === 'high') score += 2; else if (p.cloud_adoption === 'medium') score += 1;
+  if (p.ai_ml_usage === 'extensive') score += 2; else if (p.ai_ml_usage === 'moderate') score += 1;
+  if (p.third_party_deps === 'high') score += 2; else if (p.third_party_deps === 'medium') score += 1;
+  if (p.cyber_history === 'incidents') score += 3; else if (p.cyber_history === 'material_findings') score += 2; else if (p.cyber_history === 'minor_findings') score += 1;
+  return { score, tier: score >= 12 ? 1 : score >= 6 ? 2 : 3 };
 }
+
+const BLANK = {
+  total_assets: '', market_share: '', branches: '', customers: '', services_breadth: 'retail', is_fmi: false,
+  cloud_adoption: 'low', ai_ml_usage: 'none', third_party_deps: 'low', cyber_history: 'clean', cyber_workforce: '', notes: '',
+};
 
 export default function TierCalculator({ engagement }) {
   const toast = useToast();
-  const [form, setForm] = useState({
-    total_assets: '', market_share: '', branches: '', customers: '',
-    services_breadth: 'retail', is_fmi: false,
-    cloud_adoption: 'low', ai_ml_usage: 'none',
-    third_party_deps: 'low', cyber_history: 'clean', cyber_workforce: '', notes: '',
-  });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     api.getRiskProfile(engagement.id)
-      .then(data => { if (data && data.id) setForm(f => ({ ...f, ...data })); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [engagement.id]);
+      .then(row => { setSaved(Boolean(row.id)); setForm({ ...BLANK, ...Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null)) }); })
+      .catch(() => { toast('The risk profile could not be loaded', 'error'); setForm(BLANK); });
+  }, [engagement.id, toast]);
 
-  const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
+  if (!form) return <Loading />;
 
-  const { tier, score, max } = useMemo(() => calcTier(form), [form]);
-  const info = TIER_INFO[tier];
+  const set = (key, value) => { setSaved(false); setForm(p => ({ ...p, [key]: value })); };
+  const number = (key, label, hint) => (
+    <Field label={label}>
+      <input type="number" min="0" step="any" value={form[key]} placeholder={hint} onChange={e => set(key, e.target.value === '' ? '' : Number(e.target.value))} />
+    </Field>
+  );
+  const choice = key => (
+    <Field label={CHOICES[key][0]}>
+      <select value={form[key]} onChange={e => set(key, e.target.value)}>
+        {CHOICES[key][1].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </Field>
+  );
 
-  const save = async () => {
-    setSaving(true);
-    try {
-      await api.saveRiskProfile(engagement.id, { ...form, is_fmi: form.is_fmi ? 1 : 0 });
-      toast('Risk profile saved', 'success');
-    } catch { toast('Failed to save profile', 'error'); }
-    finally { setSaving(false); }
+  const save = async e => {
+    e.preventDefault();
+    try { await api.saveRiskProfile(engagement.id, { ...form, is_fmi: form.is_fmi ? 1 : 0 }); setSaved(true); toast('Risk profile saved'); }
+    catch { toast('The risk profile was not saved', 'error'); }
   };
 
-  if (loading) return <div className="empty-state"><div className="spinner" style={{ fontSize: 32 }}>◌</div></div>;
+  const { score, tier } = estimate(form);
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1 className="section-heading">Inherent Risk Profiling & Tier Calculator</h1>
-          <p className="section-sub">CBK determines supervisory tier based on 11 dimensions of inherent risk exposure. Complete the profile below.</p>
-        </div>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>
-          {saving ? '⏳ Saving...' : '💾 Save Profile'}
-        </button>
-      </div>
+    <>
+      <h1>Risk profile and tier</h1>
+      <p className="intro">Eleven questions about the entity’s inherent risk, and the supervisory tier they point to.</p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: 24 }}>
-        {/* Form */}
-        <div>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <div className="card-title" style={{ fontSize: 15, marginBottom: 16 }}>Entity Risk Profile</div>
-            <div className="form-row">
-              {FIELDS.slice(0, 4).map(f => (
-                <div key={f.id} className="form-group">
-                  <label className="form-label">{f.label} <span style={{ color: 'var(--text-muted)', fontSize: 9 }}>({f.dim})</span></label>
-                  <input type="number" className="form-input" placeholder={f.placeholder}
-                    value={form[f.id] || ''}
-                    onChange={e => set(f.id, e.target.value === '' ? '' : Number(e.target.value))} />
-                </div>
-              ))}
-            </div>
-            <div className="form-row">
-              {FIELDS.slice(4).filter(f => f.type === 'select').map(f => (
-                <div key={f.id} className="form-group">
-                  <label className="form-label">{f.label} <span style={{ color: 'var(--text-muted)', fontSize: 9 }}>({f.dim})</span></label>
-                  <select className="form-select" value={form[f.id]} onChange={e => set(f.id, e.target.value)}>
-                    {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                </div>
-              ))}
-            </div>
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Dedicated Cyber Workforce (FTEs) <span style={{ color: 'var(--text-muted)', fontSize: 9 }}>(Cyber Workforce)</span></label>
-                <input type="number" className="form-input" placeholder="e.g. 35"
-                  value={form.cyber_workforce || ''}
-                  onChange={e => set('cyber_workforce', e.target.value === '' ? '' : Number(e.target.value))} />
-              </div>
-              <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
-                <div>
-                  <label className="form-label">Infrastructure Role <span style={{ color: 'var(--text-muted)', fontSize: 9 }}>(FMI Designation)</span></label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 10 }}>
-                    <input type="checkbox" id="fmi" style={{ width: 16, height: 16, accentColor: 'var(--gold-500)', cursor: 'pointer' }}
-                      checked={!!form.is_fmi}
-                      onChange={e => set('is_fmi', e.target.checked)} />
-                    <label htmlFor="fmi" style={{ fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                      Designated as Financial Market Infrastructure (FMI) — payment gateway, clearing, settlement system
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Notes</label>
-              <textarea className="form-textarea" rows={2} value={form.notes || ''} onChange={e => set('notes', e.target.value)}
-                placeholder="Additional context for CBK supervisors..." />
-            </div>
+      <div className="profile">
+        <form onSubmit={save}>
+          <div className="fields">
+            {number('total_assets', 'Total assets, in millions of dinars', '2500')}
+            {number('market_share', 'Market share, in percent', '7')}
+            {number('customers', 'Customers, in thousands', '250')}
+            {choice('services_breadth')}
+            {choice('cloud_adoption')}
+            {choice('ai_ml_usage')}
+            {choice('third_party_deps')}
+            {choice('cyber_history')}
+            <label className="tick wide">
+              <input type="checkbox" checked={Boolean(form.is_fmi)} onChange={e => set('is_fmi', e.target.checked)} />
+              <span>The central bank has designated it a financial market infrastructure, for payments, clearing or settlement</span>
+            </label>
+            {number('branches', 'Branches and channels, not counted', '40')}
+            {number('cyber_workforce', 'Full time cybersecurity staff, not counted', '20')}
+            <Field label="Notes" wide><textarea rows={3} value={form.notes || ''} onChange={e => set('notes', e.target.value)} placeholder="Anything the figures do not show" dir="auto" /></Field>
           </div>
+          <div className="actions"><button className="btn main">Save the profile</button>{saved && <span className="note">Saved</span>}</div>
+        </form>
 
-          <div className="info-box">
-            <strong>ℹ️ Note:</strong> This is an indicative tier estimate based on key dimensions. CBK determines final tier assignment using the full 68-criteria Inherent Risk Profiling template, including supervisory-specific inputs. Submit your completed profile to CBK for official tier classification.
+        <div className="tier" aria-live="polite">
+          <h2>Tier {tier}</h2>
+          <p><b>{TIERS[tier].name}</b><br />{TIERS[tier].every}</p>
+          <div className="scale" style={{ '--at': `${(score / 22) * 100}%` }} aria-hidden="true">
+            <i>{score}</i>
+            <span>Tier 3</span><span>Tier 2</span><span>Tier 1</span>
           </div>
-        </div>
-
-        {/* Result */}
-        <div>
-          <div className="card" style={{ textAlign: 'center', padding: '28px 20px' }}>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 16 }}>
-              Estimated Supervisory Tier
-            </div>
-            <div style={{
-              width: 120, height: 120, borderRadius: '50%', margin: '0 auto 20px',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              background: info.color + '18', border: `3px solid ${info.color}`,
-              boxShadow: `0 0 32px ${info.color}33`,
-            }}>
-              <span style={{ fontFamily: "'Playfair Display', serif", fontSize: 48, color: info.color, lineHeight: 1 }}>{tier}</span>
-              <span style={{ fontSize: 10, color: info.color, textTransform: 'uppercase', letterSpacing: 1 }}>Tier</span>
-            </div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, color: 'var(--text-primary)', marginBottom: 6 }}>{info.label}</div>
-            <div style={{ padding: '8px 16px', background: info.color + '18', border: `1px solid ${info.color}33`, borderRadius: 6, fontSize: 12, color: info.color, fontFamily: 'IBM Plex Mono', marginBottom: 16 }}>
-              {info.freq}
-            </div>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.7, marginBottom: 12 }}>{info.desc}</p>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic', marginBottom: 16 }}>
-              Examples: {info.examples}
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>
-                <span>Risk Score</span><span style={{ color: 'var(--text-primary)' }}>{score} / {max}</span>
-              </div>
-              <div className="progress-wrap" style={{ height: 8 }}>
-                <div className="progress-bar" style={{ width: `${(score / max) * 100}%`, background: info.color }} />
-              </div>
-            </div>
-            <div style={{ fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-              ★ CBK reviews tier assignments periodically and in response to material changes in operational profile.
-            </div>
-          </div>
-
-          {/* Tier reference */}
-          <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[1, 2, 3].map(t => {
-              const ti = TIER_INFO[t];
-              return (
-                <div key={t} style={{
-                  padding: '10px 14px', borderRadius: 8, border: '1px solid',
-                  background: tier === t ? ti.color + '12' : 'var(--surface-1)',
-                  borderColor: tier === t ? ti.color : 'var(--border)',
-                  display: 'flex', alignItems: 'center', gap: 10,
-                }}>
-                  <span style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, color: ti.color, minWidth: 24, textAlign: 'center' }}>{t}</span>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: tier === t ? ti.color : 'var(--text-secondary)' }}>{ti.label.split('—')[1]?.trim()}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ti.freq}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <p className="note">{score} of 22 points. Tier 2 starts at 6 and tier 1 at 12.</p>
+          <p>{TIERS[tier].who}</p>
         </div>
       </div>
-    </div>
+
+      <div className="aside">
+        <p>This is an estimate, and its weights are this tool’s own. The Central Bank of Kuwait sets the tier from its inherent risk profiling template of 68 criteria, with inputs of its own from supervision, and reviews it when the entity changes. Send the completed template to the bank for the official tier.</p>
+      </div>
+    </>
   );
 }

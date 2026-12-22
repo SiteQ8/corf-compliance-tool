@@ -6,14 +6,15 @@ const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.HOST || '127.0.0.1'; // there is no sign in, so it answers this machine only
 
-// ── Middleware ────────────────────────────────────────────────────────────────
+// Middleware
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
 app.use(express.json({ limit: '2mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// ── Routes ────────────────────────────────────────────────────────────────────
+// Routes
 const engagementsRouter = require('./routes/engagements');
 const dataRouter        = require('./routes/data');
 const reportsRouter     = require('./routes/reports');
@@ -22,7 +23,7 @@ app.use('/api/engagements', engagementsRouter);
 app.use('/api/engagements/:engagementId', dataRouter);
 app.use('/api/engagements/:engagementId/reports', reportsRouter);
 
-// CORF domain reference data (static)
+// The domains and sub domains of the framework
 const { CYBER_DOMAINS, OR_DOMAINS, TPRM_DOMAINS, MATURITY_LEVELS, TIERING_DIMENSIONS } = require('./data/corf-domains');
 app.get('/api/corf-data', (_req, res) => {
   res.json({ CYBER_DOMAINS, OR_DOMAINS, TPRM_DOMAINS, MATURITY_LEVELS, TIERING_DIMENSIONS });
@@ -46,10 +47,8 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Internal Server Error', message: err.message });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🛡️  CORF Compliance Tool API running on http://localhost:${PORT}`);
-  console.log(`📋  CBK Cyber & Operational Resilience Framework v1.0`);
-  console.log(`🗄️  SQLite database: ./data/corf.db\n`);
+app.listen(PORT, HOST, () => {
+  console.log(`CORF Compliance Tool on http://${HOST}:${PORT}`);
 });
 
 module.exports = app;

@@ -2,20 +2,22 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db/database');
+const { summarise } = require('../data/scores');
 
-// ── Engagements ──────────────────────────────────────────────────────────────
+// Engagements
 
 // GET /api/engagements
 router.get('/', (req, res) => {
   try {
     const rows = db.prepare(`
       SELECT e.*,
-        (SELECT COUNT(*) FROM assessments a WHERE a.engagement_id = e.id AND a.maturity_level > 0) AS assessed_count,
-        (SELECT COUNT(*) FROM remediation r WHERE r.engagement_id = e.id) AS gap_count,
+        (SELECT COUNT(*) FROM remediation r WHERE r.engagement_id = e.id AND r.status IN ('open', 'in_progress')) AS gap_count,
         (SELECT COUNT(*) FROM remediation r WHERE r.engagement_id = e.id AND r.status = 'completed') AS resolved_count
       FROM engagements e ORDER BY e.updated_at DESC
     `).all();
-    res.json(rows);
+    const results = db.prepare('SELECT * FROM assessments WHERE engagement_id = ?');
+    const statement = db.prepare('SELECT * FROM soa WHERE engagement_id = ?');
+    res.json(rows.map(e => ({ ...e, assessed_count: summarise(results.all(e.id), statement.all(e.id)).overall.assessed })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -73,7 +75,7 @@ router.delete('/:id', (req, res) => {
   }
 });
 
-// ── Assessments ──────────────────────────────────────────────────────────────
+// Assessments
 
 // GET /api/engagements/:id/assessments
 router.get('/:id/assessments', (req, res) => {
@@ -150,41 +152,24 @@ router.post('/:id/assessments/bulk', (req, res) => {
   }
 });
 
-// GET /api/engagements/:id/summary  (computed metrics)
+// GET /api/engagements/:id/summary
 router.get('/:id/summary', (req, res) => {
   try {
     const assessments = db.prepare('SELECT * FROM assessments WHERE engagement_id = ?').all(req.params.id);
-    const applicable = assessments.filter(a => a.status === 'applicable');
-    const assessed = applicable.filter(a => a.maturity_level > 0);
-
-    const avgMaturity = assessed.length
-      ? assessed.reduce((s, a) => s + a.maturity_level, 0) / assessed.length : 0;
-    const avgCompliance = applicable.length
-      ? applicable.reduce((s, a) => s + a.compliance_pct, 0) / applicable.length : 0;
-
-    const byBaseline = {};
-    for (const b of ['cyber', 'or', 'tprm']) {
-      const bItems = applicable.filter(a => a.baseline === b);
-      const bAssessed = bItems.filter(a => a.maturity_level > 0);
-      byBaseline[b] = {
-        total: bItems.length,
-        assessed: bAssessed.length,
-        avgMaturity: bAssessed.length ? bAssessed.reduce((s, a) => s + a.maturity_level, 0) / bAssessed.length : 0,
-        avgCompliance: bItems.length ? bItems.reduce((s, a) => s + a.compliance_pct, 0) / bItems.length : 0,
-      };
-    }
-
-    const gaps = db.prepare(`SELECT COUNT(*) as cnt FROM remediation WHERE engagement_id = ? AND status != 'accepted_risk'`).get(req.params.id);
-    const resolvedGaps = db.prepare(`SELECT COUNT(*) as cnt FROM remediation WHERE engagement_id = ? AND status = 'completed'`).get(req.params.id);
+    const soaItems = db.prepare('SELECT * FROM soa WHERE engagement_id = ?').all(req.params.id);
+    const { overall, byBaseline, byDomain } = summarise(assessments, soaItems);
+    const count = where => db.prepare(`SELECT COUNT(*) AS cnt FROM remediation WHERE engagement_id = ? AND ${where}`).get(req.params.id).cnt;
 
     res.json({
-      totalAssessments: applicable.length,
-      assessed: assessed.length,
-      avgMaturity: parseFloat(avgMaturity.toFixed(2)),
-      avgCompliance: parseFloat(avgCompliance.toFixed(1)),
+      totalAssessments: overall.total,
+      assessed: overall.assessed,
+      excluded: overall.excluded,
+      avgMaturity: parseFloat(overall.avgMaturity.toFixed(2)),
+      avgCompliance: parseFloat(overall.avgCompliance.toFixed(1)),
       byBaseline,
-      gaps: gaps.cnt,
-      resolvedGaps: resolvedGaps.cnt,
+      byDomain,
+      gaps: count("status IN ('open', 'in_progress')"),
+      resolvedGaps: count("status = 'completed'"),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

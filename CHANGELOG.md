@@ -1,28 +1,20 @@
 # Changelog
 
-All notable changes to the CORF Compliance Tool will be documented in this file.
+## December 2026
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+- The screens open. One of them was imported under a name it did not export, so neither the development server nor the build worked.
+- The remediation plan loads. Its query was refused by the database.
+- The containers no longer ask for a lock file that was never in the repository, and the database has a folder of its own, apart from the code.
+- New look for every screen, on a phone as well as a desk, with a notice on the first visit. The order of the screens follows the order of the work.
+- Sections, pages and the number of controls for each sub domain come from the register of the framework. The numbers shown before did not match the document.
+- What the Statement of Applicability leaves out no longer counts in any figure, and the averages follow one rule on every screen and in both reports.
+- The tier that is saved is the tier on the screen. The two were worked out differently.
+- Open gaps are those open or in progress. A gap due today is not late yet, and neither is an accepted risk.
+- The dashboard lists the domains and the gaps to close first, in place of two charts that repeated the same three figures.
+- New layout for the PDF report, with what was left out and why. The Excel file has a clean sheet for each step.
+- Both reports open for an entity whose name is in Arabic.
+- The server listens on this machine only, unless you set `HOST`.
 
-## [1.0.0] - 2026-03-08
+## 1.0.0, 8 March 2026
 
-### Added
-- Initial release of CORF Compliance Tool
-- Full-stack React + Node.js + SQLite application
-- CBK CORF v1.0 framework data (27 domains, 93 sub-domains, 876 controls)
-- Three baselines: Cyber Resilience, Operational Resilience, Third-Party Risk Management
-- Dashboard with real-time maturity/compliance metrics and Recharts visualizations
-- Baseline Assessment module with maturity scoring (1-5) and compliance % per sub-domain
-- Statement of Applicability (SoA) builder with N/A justification fields
-- Inherent Risk Profiling & Tier Calculator (11 CBK dimensions, Tier 1/2/3)
-- Remediation Tracker with priority, status, ownership, and overdue detection
-- PDF report generation (cover page, executive summary, domain tables, remediation plan)
-- Excel report generation (5 worksheets, color-coded, CBK-ready format)
-- Multi-engagement support (create, switch, delete engagements)
-- Auto-save with debounce on assessment changes
-- Docker Compose deployment with Nginx reverse proxy
-- REST API with 22 endpoints
-- Dark navy/gold themed UI
-- Security policy, contributing guidelines, code of conduct
-- GitHub Actions CI (lint, syntax check)
-- Issue and PR templates
+- First release: engagements, assessment by sub domain, Statement of Applicability, risk profile with a tier estimate, remediation plan, PDF and Excel reports, an API, and containers.
