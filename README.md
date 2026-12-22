@@ -137,7 +137,7 @@ Everything the screens do goes through these addresses, so results can be read o
 
 CORF Compliance Tool is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). When the central bank changes how it places entities in tiers, the questions are changed here first and tried on a made up bank, and the chapter on risk takes its example from the result. It adds:
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). The questions are tried on an invented bank whenever the central bank changes how it sorts entities into tiers, and the result becomes the example in the chapter on risk. It adds:
 
 - Eleven questions on the inherent risk of a bank, and the supervisory tier they point to (chapter 5, Principles of Security Engineering and Risk)
 - A statement of applicability that shows every exclusion still without a reason (chapter 17, Financial Services Security)
@@ -157,7 +157,7 @@ Its information is used to update his textbook, [Cybersecurity in the Gulf](http
 
 تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
 
-حين يغير البنك المركزي طريقة تصنيف الجهات تعدل الأسئلة هنا أولا وتجرب على بنك خيالي، ومن نتيجتها يؤخذ مثال فصل إدارة المخاطر.
+تجرب أسئلة التصنيف على بنك خيالي كلما غير البنك المركزي طريقته في تصنيف الجهات، وتصير النتيجة مثالا في فصل إدارة المخاطر.
 
 - أحد عشر سؤالا عن المخاطر الكامنة في البنك، ومنها تقدر فئته الرقابية (الفصل 3، إدارة المخاطر)
 - بيان قابلية التطبيق، ويظهر فيه كل استثناء لم يكتب سببه (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
