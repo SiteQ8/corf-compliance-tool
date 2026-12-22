@@ -1,8 +1,8 @@
 # Security
 
-The tool keeps the weaknesses of a bank in one database file. It has no sign in and does not encrypt what it stores, so treat the machine it runs on as you would treat the assessment itself.
+The tool keeps the weaknesses of a bank in one database file. It has no sign-in and does not encrypt what it stores, so treat the machine it runs on as you would treat the assessment itself.
 
-- The server listens on `127.0.0.1`. If you set `HOST` to anything else, put a proxy with a sign in and HTTPS in front of it.
+- The server listens on `127.0.0.1`. If you set `HOST` to anything else, put a proxy with a sign-in and HTTPS in front of it.
 - Give the folder of the database, `backend/data` or the one in `DB_DIR`, to your own account only, and keep a copy of `corf.db`.
 - `corf.db` is ignored by git. Keep it that way, and keep the exported reports out of the repository too.
 

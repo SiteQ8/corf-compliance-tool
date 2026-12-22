@@ -142,13 +142,13 @@ export default function Assessment({ engagement }) {
   return (
     <>
       <h1>Assessment</h1>
-      <p className="intro">Set a level and a compliance figure for each sub domain, and keep the evidence beside them. Every change is saved.</p>
+      <p className="intro">Set a level and a compliance figure for each subdomain, and keep the evidence beside them. Every change is saved.</p>
 
       <div className="controls">
         <div className="switch" role="group" aria-label="Baseline">
           {BASELINES.map(b => <button key={b.key} aria-pressed={baseline === b.key} onClick={() => setBaseline(b.key)}>{b.name}</button>)}
         </div>
-        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a sub domain" aria-label="Find a sub domain" />
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a subdomain" aria-label="Find a subdomain" />
         <button className="btn small" onClick={() => setOpened(all ? {} : Object.fromEntries(shown.map(d => [d.id, true])))}>{all ? 'Close all' : 'Open all'}</button>
       </div>
 
@@ -187,7 +187,7 @@ export default function Assessment({ engagement }) {
         );
       })}
 
-      {!shown.length && <p className="wait">No sub domain has “{search}” in its name.</p>}
+      {!shown.length && <p className="wait">No subdomain has “{search}” in its name.</p>}
     </>
   );
 }

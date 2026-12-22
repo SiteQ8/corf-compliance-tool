@@ -8,14 +8,14 @@ const BASELINES = [
 
 const mean = list => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
 
-// A sub domain is left out when the statement of applicability excludes it or its
+// A subdomain is left out when the statement of applicability excludes it or its
 // whole domain, or when the assessment marks it as not applicable.
 const leftOut = (domain, sub, results, statement) =>
   statement[domain.id]?.applicable === 0 ||
   statement[sub.id]?.applicable === 0 ||
   results[sub.id]?.status === 'na';
 
-// The same rule for every average in the tool: a sub domain counts once a level is
+// The same rule for every average in the tool: a subdomain counts once a level is
 // set for it, and never while it is left out.
 function average(rows) {
   const inScope = rows.filter(r => !r.out);

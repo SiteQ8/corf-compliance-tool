@@ -26,7 +26,7 @@ db.exec(`
     updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  -- Assessment results per sub-domain
+  -- Assessment results per subdomain
   CREATE TABLE IF NOT EXISTS assessments (
     id              TEXT PRIMARY KEY,
     engagement_id   TEXT NOT NULL REFERENCES engagements(id) ON DELETE CASCADE,

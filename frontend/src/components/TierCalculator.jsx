@@ -10,7 +10,7 @@ const TIERS = {
   },
   2: {
     name: 'Medium impact', every: 'An assessment every 18 months',
-    who: 'Mid sized entities of moderate weight in the system, with a substantial presence in the market and complex operations. More supervisory contact and thematic reviews when needed.',
+    who: 'Mid-sized entities of moderate weight in the system, with a substantial presence in the market and complex operations. More supervisory contact and thematic reviews when needed.',
   },
   3: {
     name: 'Low impact', every: 'An assessment every 2 years',
@@ -19,10 +19,10 @@ const TIERS = {
 };
 
 const CHOICES = {
-  services_breadth: ['Services', [['retail', 'Retail only'], ['retail_corporate', 'Retail and corporate'], ['retail_corporate_investment', 'Retail, corporate and investment'], ['full_service', 'Full service, digital and cross border']]],
+  services_breadth: ['Services', [['retail', 'Retail only'], ['retail_corporate', 'Retail and corporate'], ['retail_corporate_investment', 'Retail, corporate and investment'], ['full_service', 'Full service, digital and cross-border']]],
   cloud_adoption: ['Use of cloud', [['none', 'None, everything on premises'], ['low', 'Low'], ['medium', 'Medium, a mix of both'], ['high', 'High, cloud comes first']]],
   ai_ml_usage: ['Use of artificial intelligence', [['none', 'None'], ['limited', 'Limited, experiments only'], ['moderate', 'Moderate, some in production'], ['extensive', 'Extensive, in core operations']]],
-  third_party_deps: ['Reliance on third parties', [['low', 'Low, mostly in house'], ['medium', 'Medium, some critical services'], ['high', 'High']]],
+  third_party_deps: ['Reliance on third parties', [['low', 'Low, mostly in-house'], ['medium', 'Medium, some critical services'], ['high', 'High']]],
   cyber_history: ['Findings and incidents', [['clean', 'No material findings'], ['minor_findings', 'Minor findings, closed'], ['material_findings', 'Material findings, still open'], ['incidents', 'Incidents or significant weaknesses']]],
 };
 
@@ -102,7 +102,7 @@ export default function TierCalculator({ engagement }) {
               <span>The central bank has designated it a financial market infrastructure, for payments, clearing or settlement</span>
             </label>
             {number('branches', 'Branches and channels, not counted', '40')}
-            {number('cyber_workforce', 'Full time cybersecurity staff, not counted', '20')}
+            {number('cyber_workforce', 'Full-time cybersecurity staff, not counted', '20')}
             <Field label="Notes" wide><textarea rows={3} value={form.notes || ''} onChange={e => set('notes', e.target.value)} placeholder="Anything the figures do not show" dir="auto" /></Field>
           </div>
           <div className="actions"><button className="btn main">Save the profile</button>{saved && <span className="note">Saved</span>}</div>

@@ -22,7 +22,7 @@ const ENTITY = {
   finance: 'Finance company', epayment: 'Electronic payment company', credit_info: 'Credit information company',
   open_banking: 'Open banking service provider', bank: 'Bank',
 };
-const SERVICES = { retail: 'Retail', retail_corporate: 'Retail and corporate', retail_corporate_investment: 'Retail, corporate and investment', full_service: 'Full service, digital and cross border' };
+const SERVICES = { retail: 'Retail', retail_corporate: 'Retail and corporate', retail_corporate_investment: 'Retail, corporate and investment', full_service: 'Full service, digital and cross-border' };
 const USE = { none: 'None', low: 'Low', limited: 'Limited', medium: 'Medium', moderate: 'Moderate', high: 'High', extensive: 'Extensive' };
 const HISTORY = { clean: 'No material findings', minor_findings: 'Minor findings, closed', material_findings: 'Material findings, still open', incidents: 'Incidents or significant weaknesses' };
 
@@ -131,7 +131,7 @@ router.get('/pdf', (req, res) => {
     table(doc, [{ width: 190 }, { width: 305 }], [
       ['Maturity', overall.assessed ? `${overall.avgMaturity.toFixed(2)} of 5, ${between(overall.avgMaturity)}` : 'Not assessed'],
       ['Compliance', overall.assessed ? `${overall.avgCompliance.toFixed(1)}%` : 'Not assessed'],
-      ['Sub domains assessed', `${overall.assessed} of ${overall.total}${overall.excluded ? `, and ${overall.excluded} left out` : ''}`],
+      ['Subdomains assessed', `${overall.assessed} of ${overall.total}${overall.excluded ? `, and ${overall.excluded} left out` : ''}`],
       ['Supervisory tier', profile?.calculated_tier ? `Tier ${profile.calculated_tier}, an estimate` : 'No profile yet'],
       ['Gaps still open', open.length ? `${open.length}, with ${count('critical')} critical and ${count('high')} high` : 'None'],
       ['Gaps past their date', String(gaps.filter(isLate).length)],
@@ -149,7 +149,7 @@ router.get('/pdf', (req, res) => {
     const out = rows.filter(r => r.out);
     if (out.length) {
       heading(doc, 'Left out of the assessment');
-      table(doc, [{ title: 'Section', width: 95 }, { title: 'Sub domain', width: 175 }, { title: 'Reason', width: 225 }],
+      table(doc, [{ title: 'Section', width: 95 }, { title: 'Subdomain', width: 175 }, { title: 'Reason', width: 225 }],
         out.map(r => [sections[r.sub.id], r.sub.name, statement[r.sub.id]?.justification || statement[r.domain.id]?.justification || 'No reason written']));
     }
 
@@ -162,8 +162,8 @@ router.get('/pdf', (req, res) => {
 
     heading(doc, 'How the figures are worked out', 70);
     doc.font('Helvetica').fontSize(9).fillColor(INK).text(
-      'A sub domain counts once a level is set for it, and maturity and compliance are the averages of the sub domains that count. ' +
-      'What the statement of applicability leaves out does not count. The tier is an estimate with weights chosen for this tool. ' +
+      'A subdomain counts once a level is set for it, and maturity and compliance are the averages of the subdomains that count. ' +
+      'What the Statement of Applicability leaves out does not count. The tier is an estimate with weights chosen for this tool. ' +
       'The Central Bank of Kuwait sets the tier and accepts or refuses what is left out.', LEFT, doc.y, { width: 495, lineGap: 2 });
 
     const pages = doc.bufferedPageRange();
@@ -229,8 +229,8 @@ router.get('/excel', async (req, res) => {
       ['Report date', today()],
       ['Maturity, of 5', overall.assessed ? Number(overall.avgMaturity.toFixed(2)) : 'Not assessed'],
       ['Compliance, in percent', overall.assessed ? Number(overall.avgCompliance.toFixed(1)) : 'Not assessed'],
-      ['Sub domains assessed', `${overall.assessed} of ${overall.total}`],
-      ['Sub domains left out', overall.excluded],
+      ['Subdomains assessed', `${overall.assessed} of ${overall.total}`],
+      ['Subdomains left out', overall.excluded],
       ['Supervisory tier, an estimate', profile?.calculated_tier ? `Tier ${profile.calculated_tier}` : 'No profile yet'],
       ['Gaps still open', open.length],
       ['Critical gaps still open', open.filter(g => g.priority === 'critical').length],
@@ -251,7 +251,7 @@ router.get('/excel', async (req, res) => {
     first.addRow(['Made with the CORF Compliance Tool, which does not represent the Central Bank of Kuwait.']).getCell(1).font = { color: argb(SOFT) };
 
     const results = sheet(wb, 'Assessment', [
-      ['Baseline', 'baseline', 24], ['Section', 'section', 10], ['Domain', 'domain', 34], ['Sub domain', 'sub', 44],
+      ['Baseline', 'baseline', 24], ['Section', 'section', 10], ['Domain', 'domain', 34], ['Subdomain', 'sub', 44],
       ['Controls', 'controls', 10], ['PDF page', 'page', 10], ['Applies', 'applies', 10], ['Level', 'level', 8], ['Level name', 'label', 14],
       ['Compliance %', 'pct', 14], ['Evidence', 'evidence', 36], ['Notes', 'notes', 36], ['Assessed by', 'by', 18], ['Assessed on', 'on', 14],
     ]);
@@ -283,7 +283,7 @@ router.get('/excel', async (req, res) => {
         row.eachCell(c => { c.fill = fill(PAPER); c.font = { bold: true }; });
         for (const r of own) {
           const s = statement[r.sub.id];
-          const line = soa.addRow({ baseline: b.name, section: r.sub.section, kind: 'Sub domain', name: r.sub.name,
+          const line = soa.addRow({ baseline: b.name, section: r.sub.section, kind: 'Subdomain', name: r.sub.name,
             applies: r.out ? 'No' : 'Yes', why: s?.justification || (ds?.applicable === 0 ? 'With its domain' : ''), by: s?.approved_by || '' });
           if (r.out && !s?.justification && ds?.applicable !== 0) line.getCell('why').fill = fill('#fff0dc');
         }
@@ -292,7 +292,7 @@ router.get('/excel', async (req, res) => {
     settle(soa);
 
     const plan = sheet(wb, 'Plan', [
-      ['Section', 'section', 18], ['Sub domain', 'sub', 40], ['Gap', 'gap', 54], ['Priority', 'priority', 11], ['Status', 'status', 15],
+      ['Section', 'section', 18], ['Subdomain', 'sub', 40], ['Gap', 'gap', 54], ['Priority', 'priority', 11], ['Status', 'status', 15],
       ['Owner', 'owner', 22], ['Due', 'due', 12], ['Late', 'late', 8], ['Level now', 'now', 11], ['Level wanted', 'want', 13],
       ['Compliance now %', 'pnow', 18], ['Compliance wanted %', 'pwant', 20], ['Actions and notes', 'notes', 50],
     ]);
@@ -320,7 +320,7 @@ router.get('/excel', async (req, res) => {
       ['Use of artificial intelligence', USE[profile?.ai_ml_usage]],
       ['Reliance on third parties', USE[profile?.third_party_deps]],
       ['Findings and incidents', HISTORY[profile?.cyber_history]],
-      ['Full time cybersecurity staff', profile?.cyber_workforce, 'No'],
+      ['Full-time cybersecurity staff', profile?.cyber_workforce, 'No'],
       ['Notes', profile?.notes, 'No'],
     ]) risk.addRow({ q, a: a ?? '', c });
     const tier = risk.addRow({ q: 'Supervisory tier, an estimate', a: profile?.calculated_tier ? `Tier ${profile.calculated_tier}` : 'No profile yet', c: '' });

@@ -37,7 +37,7 @@ function Notice() {
     <Modal title="Before you start" submit="I understand" onSubmit={close} onClose={close} only>
       <div className="wide">
         <p>This tool is independent work by Ali AlEnezi. It does not represent the Central Bank of Kuwait, and its scores and the tier it estimates are not an official result.</p>
-        <p>What you write is saved in a database file on this machine. The tool has no sign in, so do not put it on a network other people can reach.</p>
+        <p>What you write is saved in a database file on this machine. The tool has no sign-in, so do not put it on a network other people can reach.</p>
       </div>
     </Modal>
   );
@@ -147,7 +147,7 @@ function Home({ engagements, onOpen, onNew, onEdit, onDelete }) {
             <ol>
               <li>The risk profile, eleven questions that estimate the supervisory tier</li>
               <li>The Statement of Applicability, with a reason for whatever does not apply</li>
-              <li>The assessment, a level and a compliance figure for each sub domain</li>
+              <li>The assessment, a level and a compliance figure for each subdomain</li>
               <li>The remediation plan, where each gap has an owner and a date</li>
               <li>The report, as a PDF or an Excel file</li>
             </ol>

@@ -28,7 +28,7 @@ function GapModal({ engagement, domains, results, existing, onClose, onSave, onD
   };
 
   const save = async () => {
-    if (!form.subdomain_id || !form.gap_description.trim()) { toast('Choose the sub domain and describe the gap', 'error'); return; }
+    if (!form.subdomain_id || !form.gap_description.trim()) { toast('Choose the subdomain and describe the gap', 'error'); return; }
     setSaving(true);
     try {
       onSave(existing ? await api.updateRemediation(engagement.id, existing.id, form) : await api.createRemediation(engagement.id, form));
@@ -55,9 +55,9 @@ function GapModal({ engagement, domains, results, existing, onClose, onSave, onD
           {list.map(d => <option key={d.id} value={d.id}>{d.section} {d.name}</option>)}
         </select>
       </Field>
-      <Field label="Sub domain" wide>
+      <Field label="Subdomain" wide>
         <select value={form.subdomain_id} onChange={pickSub} disabled={!form.domain_id}>
-          <option value="">Choose a sub domain</option>
+          <option value="">Choose a subdomain</option>
           {subs.map(s => <option key={s.id} value={s.id}>{s.section} {s.name}</option>)}
         </select>
       </Field>
@@ -143,7 +143,7 @@ export default function RemediationTracker({ engagement }) {
       {!items.length ? (
         <div className="empty">
           <h2>No gaps yet</h2>
-          <p>When a sub domain is below the level it should reach, add what is missing here, with an owner and a date.</p>
+          <p>When a subdomain is below the level it should reach, add what is missing here, with an owner and a date.</p>
         </div>
       ) : !shown.length ? <p className="wait">No gap matches these choices.</p> : (
         <div className="scroll">

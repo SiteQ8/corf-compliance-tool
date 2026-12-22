@@ -6,8 +6,8 @@
 - The remediation plan loads. Its query was refused by the database.
 - The containers no longer ask for a lock file that was never in the repository, and the database has a folder of its own, apart from the code.
 - New look for every screen, on a phone as well as a desk, with a notice on the first visit. The order of the screens follows the order of the work.
-- Sections, pages and the number of controls for each sub domain come from the register of the framework. The numbers shown before did not match the document.
-- The first sub domain of each baseline points to the page of its heading: 227, 304 and 349.
+- Sections, pages and the number of controls for each subdomain come from the register of the framework. The numbers shown before did not match the document.
+- The first subdomain of each baseline points to the page of its heading: 227, 304 and 349.
 - Tiers 2 and 3 are described as the framework describes them. The examples of entities given for them were not in it.
 - What the Statement of Applicability leaves out no longer counts in any figure, and the averages follow one rule on every screen and in both reports.
 - The tier that is saved is the tier on the screen. The two were worked out differently.
@@ -19,4 +19,4 @@
 
 ## 1.0.0, 8 March 2026
 
-- First release: engagements, assessment by sub domain, Statement of Applicability, risk profile with a tier estimate, remediation plan, PDF and Excel reports, an API, and containers.
+- First release: engagements, assessment by subdomain, Statement of Applicability, risk profile with a tier estimate, remediation plan, PDF and Excel reports, an API, and containers.

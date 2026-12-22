@@ -89,7 +89,7 @@ export default function SoABuilder({ engagement }) {
       </div>
 
       <div className="controls">
-        <p className="sum">{out.length ? `${out.length} of ${all.length} sub domains left out${bare.length ? `, ${bare.length} still without a reason` : ', each with its reason'}` : `All ${all.length} sub domains apply`}</p>
+        <p className="sum">{out.length ? `${out.length} of ${all.length} subdomains left out${bare.length ? `, ${bare.length} still without a reason` : out.length === 1 ? ', with its reason' : ', each with its reason'}` : `All ${all.length} subdomains apply`}</p>
         {(out.length > 0 || onlyOut) && <button className="btn small" aria-pressed={onlyOut} onClick={() => setOnlyOut(p => !p)}>{onlyOut ? 'Show everything' : 'Show what is left out'}</button>}
       </div>
 
@@ -103,7 +103,7 @@ export default function SoABuilder({ engagement }) {
             <h2>{b.name}</h2>
             <div className="scroll">
               <table className="statement">
-                <thead><tr><th>Section</th><th>Domain or sub domain</th><th>Applies</th><th>Reason</th></tr></thead>
+                <thead><tr><th>Section</th><th>Domain or subdomain</th><th>Applies</th><th>Reason</th></tr></thead>
                 <tbody>
                   {list.flatMap(({ d, subs }) => [
                     line(d, 'domain', b.key, false),

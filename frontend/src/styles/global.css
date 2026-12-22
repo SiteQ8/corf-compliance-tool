@@ -26,6 +26,7 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 400 .9375re
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 h1, h2, h3, b { font-weight: 600; }
+h1, h2, h3 { text-wrap: balance; }
 h1 { font-size: 1.75rem; line-height: 1.3; letter-spacing: -.01em; }
 h2 { font-size: 1.125rem; line-height: 1.4; }
 h3 { font-size: 1rem; line-height: 1.4; }
@@ -184,8 +185,8 @@ tr.out .priority { color: var(--soft); font-weight: 400; }
 .domain > h2 .done, .domain > h2 .score { color: var(--soft); font-weight: 400; font-size: .8125rem; }
 .domain > h2 svg { grid-column: -2; color: var(--soft); }
 .domain > h2 [aria-expanded='true'] svg { transform: rotate(180deg); }
-.linked { margin-top: 12px; padding: 14px 20px; border: 1px solid var(--line); border-radius: 8px; color: var(--soft); }
-.linked b { display: inline-block; width: 2em; margin-inline-end: 12px; font-weight: 400; }
+.linked { display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: 0 16px; margin-top: 12px; padding: 14px 20px; border: 1px solid var(--line); border-radius: 8px; color: var(--soft); }
+.linked b { font-weight: 400; }
 .sub { padding: 14px 20px; border-top: 1px solid var(--line); }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) 272px 156px 206px; gap: 8px 24px; align-items: center; }
 .what { display: grid; gap: 2px; }
@@ -275,7 +276,7 @@ tr.out .priority { color: var(--soft); font-weight: 400; }
   .home { padding-top: 32px; }
   .home > header { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .fields { grid-template-columns: minmax(0, 1fr); }
-  .modal.wide .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal.wide .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .modal form, .profile form { padding: 20px; }
   .btn.small, .shell nav button, .switch button, .statement .switch button { min-height: 44px; }
   .figures > div:nth-child(n) { grid-column: span 3; border-left: 0; }
@@ -285,6 +286,10 @@ tr.out .priority { color: var(--soft); font-weight: 400; }
   .controls .switch { width: 100%; }
   .controls .switch button { flex: 1 1 0; height: auto; padding: 8px; white-space: normal; line-height: 1.3; }
   .controls input[type='search'] { max-width: none; }
+  .controls .sum { flex-basis: 100%; }
+  .controls select { flex: 1 1 calc(50% - 6px); min-height: 44px; }
+  .row { gap: 12px 24px; }
+  .linked { grid-template-columns: 1.4em minmax(0, 1fr); padding-inline: 16px; }
 
   .domain > h2 button { grid-template-columns: 1.4em minmax(0, 1fr) 16px; padding-inline: 16px; }
   .domain > h2 .done { grid-column: 2; }

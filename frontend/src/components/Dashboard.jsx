@@ -35,10 +35,10 @@ export default function Dashboard({ engagement, onGo }) {
         <div>
           <dt>Compliance</dt>
           <dd>{s.avgCompliance.toFixed(1)}<small>%</small></dd>
-          <dd className="note">Average of the sub domains assessed</dd>
+          <dd className="note">Average of the subdomains assessed</dd>
         </div>
         <div>
-          <dt>Sub domains assessed</dt>
+          <dt>Subdomains assessed</dt>
           <dd>{s.assessed}<small> of {s.totalAssessments}</small></dd>
           <dd className="note">{s.excluded ? `${s.excluded} left out by the statement` : 'None left out'}</dd>
         </div>

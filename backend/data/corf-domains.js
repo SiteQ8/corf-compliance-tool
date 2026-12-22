@@ -1,10 +1,10 @@
-// The baselines, domains and sub domains of the Cyber and Operational Resilience
+// The baselines, domains and subdomains of the Cyber and Operational Resilience
 // Framework of the Central Bank of Kuwait, version 1.0, December 2025.
 //
 //   id        the key this tool saves results under
-//   section   the number of the domain or sub domain in the document
-//   page      where the sub domain starts in the official PDF
-//   controls  how many controls the text of that sub domain holds
+//   section   the number of the domain or subdomain in the document
+//   page      where the subdomain starts in the official PDF
+//   controls  how many controls the text of that subdomain holds
 //
 // Two domains of the operational baselines point to another baseline and have no
 // controls of their own, so they carry a link instead of a rating.
@@ -113,7 +113,7 @@ const OR_DOMAINS = [
   {
     id: 'OR5', section: '7', name: 'Third-Party Resilience',
     subdomains: [
-      { id: 'OR5.1', name: 'Third-Party Resilience', controls: 0, linked: true, linkRef: 'the third party baselines, section 7' },
+      { id: 'OR5.1', name: 'Third-Party Resilience', controls: 0, linked: true, linkRef: 'the third party baseline, section 7' },
     ],
   },
   {
@@ -126,7 +126,7 @@ const OR_DOMAINS = [
   {
     id: 'OR7', section: '9', name: 'Cyber Resilience',
     subdomains: [
-      { id: 'OR7.1', name: 'Cyber Resilience', controls: 0, linked: true, linkRef: 'the cyber baselines, section 9' },
+      { id: 'OR7.1', name: 'Cyber Resilience', controls: 0, linked: true, linkRef: 'the cyber baseline, section 9' },
     ],
   },
   {
@@ -252,7 +252,7 @@ const MATURITY_LEVELS = [
   { level: 0, label: 'Not assessed' },
   { level: 1, label: 'Initial', description: 'Reactive and unstructured, with no formal documents and no consistent practice.' },
   { level: 2, label: 'Ad hoc', description: 'Basic practices, fragmented and inconsistent, with significant gaps.' },
-  { level: 3, label: 'Baseline', description: 'Risk based, documented and kept up to date. Structured and compliant.' },
+  { level: 3, label: 'Baseline', description: 'Risk-based, documented and kept up to date. Structured and compliant.' },
   { level: 4, label: 'Advanced', description: 'Proactive and tied to the goals of the business, with automation and continuous improvement.' },
   { level: 5, label: 'Innovative', description: 'Uses artificial intelligence, anticipates threats and works in real time. Adds to the practice of the sector.' },
 ];
@@ -270,7 +270,7 @@ const TIERING_DIMENSIONS = [
   { id: 'ai_ml_usage', label: 'Use of artificial intelligence', type: 'select', counted: true, options: ['none', 'limited', 'moderate', 'extensive'] },
   { id: 'third_party_deps', label: 'Reliance on third parties', type: 'select', counted: true, options: ['low', 'medium', 'high'] },
   { id: 'cyber_history', label: 'Findings and incidents', type: 'select', counted: true, options: ['clean', 'minor_findings', 'material_findings', 'incidents'] },
-  { id: 'cyber_workforce', label: 'Full time cybersecurity staff', type: 'number', counted: false },
+  { id: 'cyber_workforce', label: 'Full-time cybersecurity staff', type: 'number', counted: false },
 ];
 
 module.exports = { CYBER_DOMAINS, OR_DOMAINS, TPRM_DOMAINS, MATURITY_LEVELS, TIERING_DIMENSIONS };

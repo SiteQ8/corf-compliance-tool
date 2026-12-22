@@ -39,7 +39,7 @@ export function sectionNames(data) {
   return names;
 }
 
-// The same rule as backend/data/scores.js: a sub domain counts once a level is set
+// The same rule as backend/data/scores.js: a subdomain counts once a level is set
 // for it, and never while it is left out.
 export function average(rows) {
   const inScope = rows.filter(r => !r.out);

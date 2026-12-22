@@ -6,7 +6,7 @@ const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const HOST = process.env.HOST || '127.0.0.1'; // there is no sign in, so it answers this machine only
+const HOST = process.env.HOST || '127.0.0.1'; // there is no sign-in, so it answers this machine only
 
 // Middleware
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -23,7 +23,7 @@ app.use('/api/engagements', engagementsRouter);
 app.use('/api/engagements/:engagementId', dataRouter);
 app.use('/api/engagements/:engagementId/reports', reportsRouter);
 
-// The domains and sub domains of the framework
+// The domains and subdomains of the framework
 const { CYBER_DOMAINS, OR_DOMAINS, TPRM_DOMAINS, MATURITY_LEVELS, TIERING_DIMENSIONS } = require('./data/corf-domains');
 app.get('/api/corf-data', (_req, res) => {
   res.json({ CYBER_DOMAINS, OR_DOMAINS, TPRM_DOMAINS, MATURITY_LEVELS, TIERING_DIMENSIONS });
