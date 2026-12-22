@@ -6,6 +6,9 @@
 - The remediation plan loads. Its query was refused by the database.
 - The containers no longer ask for a lock file that was never in the repository, and the database has a folder of its own, apart from the code.
 - New look for every screen, on a phone as well as a desk, with a notice on the first visit. The order of the screens follows the order of the work.
+- On a window between 860 and 1120 pixels wide the buttons no longer cover the compliance figure, and the dates of the gaps are not cut.
+- A screen opens at its top. The list of engagements used to open where the last screen had been left.
+- `npm test` in the backend folder checks the averages and the tiers.
 - Sections, pages and the number of controls for each subdomain come from the register of the framework. The numbers shown before did not match the document.
 - The first subdomain of each baseline points to the page of its heading: 227, 304 and 349.
 - Tiers 2 and 3 are described as the framework describes them. The examples of entities given for them were not in it.
