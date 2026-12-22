@@ -178,6 +178,9 @@ function AppInner() {
       .finally(() => setLoading(false));
   }, [refresh, toast]);
 
+  // a screen opens at its top, wherever the one before it was left
+  useEffect(() => { window.scrollTo(0, 0); }, [page, active?.id]);
+
   const open = e => { setActive(e); setPage('dashboard'); };
   const home = () => { refresh().catch(() => {}); setPage('home'); };
 

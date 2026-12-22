@@ -260,6 +260,18 @@ tr.out .priority { color: var(--soft); font-weight: 400; }
   .plan select { width: 100%; }
 }
 
+@media (max-width: 1120px) {
+  .shell { grid-template-columns: 232px minmax(0, 1fr); }
+  .bar, .page { padding-inline: 24px; }
+  /* the buttons go under the figures, which they would cover beside them */
+  .line { grid-template-columns: 272px minmax(156px, 1fr); }
+  .left, .line .tools { grid-column: 1 / -1; }
+  .line .tools { justify-content: flex-start; }
+  .gaps:not(.plan) :is(th, td) { padding-inline: 10px; }
+  .gaps:not(.plan) td:nth-child(2) { min-width: 140px; }
+  .gaps:not(.plan) .date { min-width: 112px; white-space: normal; }
+}
+
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .shell > aside > div { position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; height: auto; padding: 14px 16px 10px; }
