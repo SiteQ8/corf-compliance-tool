@@ -98,6 +98,8 @@ The tier is an estimate, and these weights are the tool's own:
 
 Twelve points or more give tier 1, six to eleven give tier 2, and fewer give tier 3. The number of branches and of cybersecurity staff is kept for the report and not counted.
 
+The framework itself rates inherent risk in 68 criteria over eleven dimensions: total assets, market share, branches and channels, customers, services, role in the infrastructure, complexity of technology, outsourcing and third parties, exposure to threats, regulatory history, and the cyber workforce. The questions here follow those dimensions except in two places. Technology is asked about as two questions, on cloud and on artificial intelligence, and exposure to threats is not asked about.
+
 ## API
 
 Everything the screens do goes through these addresses, so results can be read or loaded by a script.

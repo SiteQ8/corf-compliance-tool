@@ -10,11 +10,11 @@ const TIERS = {
   },
   2: {
     name: 'Medium impact', every: 'An assessment every 18 months',
-    who: 'Mid sized entities of moderate weight in the system, with a substantial presence in the market and complex operations: mid sized banks, some branches of foreign banks, larger exchange companies. More supervisory contact and thematic reviews when needed.',
+    who: 'Mid sized entities of moderate weight in the system, with a substantial presence in the market and complex operations. More supervisory contact and thematic reviews when needed.',
   },
   3: {
     name: 'Low impact', every: 'An assessment every 2 years',
-    who: 'Entities with a limited market share, few customers and a narrow range of services: small exchange companies, specialised finance companies, smaller service providers. A major incident, an emerging risk or a supervisory finding can bring the assessment forward.',
+    who: 'Entities with a limited market share, few customers and a narrow range of services, and so less exposed to cyber risk. A major incident, an emerging risk or a supervisory finding can bring the assessment forward.',
   },
 };
 

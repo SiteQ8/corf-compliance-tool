@@ -13,7 +13,7 @@ const CYBER_DOMAINS = [
   {
     id: 'CR1', section: '4', name: 'Governance, Risk, and Compliance',
     subdomains: [
-      { id: 'CR1.1', section: '4.1', page: 224, controls: 35, name: 'Cyber Resilience Governance and Oversight' },
+      { id: 'CR1.1', section: '4.1', page: 227, controls: 35, name: 'Cyber Resilience Governance and Oversight' },
       { id: 'CR1.2', section: '4.2', page: 231, controls: 20, name: 'Cybersecurity Risk Management' },
       { id: 'CR1.3', section: '4.3', page: 234, controls: 4, name: 'Compliance' },
       { id: 'CR1.4', section: '4.4', page: 235, controls: 8, name: 'Independent Audit' },
@@ -79,7 +79,7 @@ const OR_DOMAINS = [
   {
     id: 'OR1', section: '3', name: 'Governance and Oversight',
     subdomains: [
-      { id: 'OR1.1', section: '3.1', page: 300, controls: 25, name: 'Operational Resilience Governance Structure and Oversight' },
+      { id: 'OR1.1', section: '3.1', page: 304, controls: 25, name: 'Operational Resilience Governance Structure and Oversight' },
       { id: 'OR1.2', section: '3.2', page: 306, controls: 8, name: 'Operational Resilience Policy and Strategy' },
       { id: 'OR1.3', section: '3.3', page: 308, controls: 3, name: 'Compliance' },
     ],
@@ -141,7 +141,7 @@ const TPRM_DOMAINS = [
   {
     id: 'TP1', section: '3', name: 'Governance Structure and Oversight',
     subdomains: [
-      { id: 'TP1.1', section: '3.1', page: 345, controls: 7, name: 'TPRM Policy and Strategy' },
+      { id: 'TP1.1', section: '3.1', page: 349, controls: 7, name: 'TPRM Policy and Strategy' },
       { id: 'TP1.2', section: '3.2', page: 350, controls: 3, name: 'Roles and Responsibilities' },
       { id: 'TP1.3', section: '3.3', page: 350, controls: 20, name: 'Board and Senior Management Oversight' },
       { id: 'TP1.4', section: '3.4', page: 353, controls: 4, name: 'Approvals and Periodic Reviews' },
