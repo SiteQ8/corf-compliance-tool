@@ -110,7 +110,7 @@ function Home({ engagements, onOpen, onNew, onEdit, onDelete }) {
       <header>
         <img src="/mark.svg" width="64" height="64" alt="" />
         <h1>CORF Compliance Tool</h1>
-        <p>Assess a bank or a finance company against the Cyber and Operational Resilience Framework of the Central Bank of Kuwait, version 1.0. Everything is saved in a database on this machine.</p>
+        <p>A file for each entity you assess against the CORF, kept in a database on this machine.</p>
       </header>
 
       <section>

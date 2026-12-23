@@ -1,19 +1,16 @@
-<!-- logo -->
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="about/logo-dark.svg">
-    <img src="about/logo.svg" height="84" alt="CORF Compliance Tool">
-  </picture>
-</p>
-<!-- /logo -->
+# <img src="about/mark.svg" width="36" height="36" alt="" align="center"> CORF Compliance Tool
 
-# CORF Compliance Tool
+<!-- film -->
+![Ten seconds of the tool: a level changes in the file of Bank A, then the file of Branch B opens with its own figures](about/flow.gif)
 
-A tool for assessing banks and finance companies against the Cyber and Operational Resilience Framework of the Central Bank of Kuwait (CORF), version 1.0 of December 2025. It runs on your own machine, keeps each assessment in a small database, and prints the result as a PDF or an Excel file.
+For assessing several banks: each assessment kept on its own, from risk profile to report.
 
-![One domain in the assessment, with a level, a compliance figure and the evidence for each subdomain](docs/assessment.webp)
+**[How it works](https://github.3li.info/corf-compliance-tool/)** | [بالعربية](#بالعربية)
+<!-- /film -->
 
-It is made for whoever follows more than one entity, and it works subdomain by subdomain. For a single bank, the [CORF Workbook](https://github.com/SiteQ8/CORF) is the lighter choice: it holds the text of every control and needs nothing but a browser. The section numbers, the pages and the number of controls come from [Sadu](https://sadu.3li.info/), where the register of the framework is kept up to date.
+CORF is the Cyber and Operational Resilience Framework of the Central Bank of Kuwait, version 1.0 of December 2025. The tool works through it subdomain by subdomain on your own machine, keeps the assessments in a small database, and prints each one as a PDF or an Excel file. The three entities in the film are made up: the tool starts empty and shows only what you enter.
+
+For a single bank, the [CORF Workbook](https://github.com/SiteQ8/CORF) is the lighter choice: it holds the text of every control and needs nothing but a browser. The section numbers, the pages and the number of controls come from [Sadu](https://sadu.3li.info/), where the register of the framework is kept up to date.
 
 ## How the work goes
 
@@ -23,10 +20,6 @@ It is made for whoever follows more than one entity, and it works subdomain by s
 4. **Assessment.** A maturity level and a compliance figure for each subdomain, with the evidence and your notes. Every change is saved.
 5. **Remediation plan.** The gaps, each with a priority, an owner, a date and the level it should reach. A gap past its date is marked late.
 6. **Dashboard and reports.** Every domain with its two figures and the gaps to close first, then the PDF report or the Excel file with a sheet for each step.
-
-![The dashboard, with the overall figures, the gaps to close first and the domains](docs/dashboard.webp)
-
-The entity in both pictures is made up. The tool starts empty and shows only what you enter.
 
 ## Run it
 
@@ -53,6 +46,8 @@ To run it as one process, build the screens once and let the server give them ou
 cd frontend && npm install && npm run build
 cd ../backend && npm install && NODE_ENV=production npm start        # http://localhost:3001
 ```
+
+`npm test` in the backend folder checks the averages and the tiers.
 
 With Docker:
 
@@ -131,37 +126,31 @@ Everything the screens do goes through these addresses, so results can be read o
 - The tool supports the preparation. It does not replace the official assessment, an independent assessor, or the tier the central bank sets. For what the framework requires, rely on the text issued by the [Central Bank of Kuwait](https://www.cbk.gov.kw/en/images/corf-170113_v10_tcm10-170113.pdf).
 
 <!-- about -->
-## The author and the book
+## In my textbook
 
-<a href="https://cyberingulf.3li.info/"><img src="about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
+<a href="https://cyberingulf.3li.info/"><img src="about/books-en.webp" width="280" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
 
-CORF Compliance Tool is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
+Chapter 5 of my textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/), describes the calendar of assessments that keeps a bank busy all year. This tool is for whoever keeps that calendar for several of them.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). The questions are tried on an invented bank whenever the central bank changes how it sorts entities into tiers, and the result becomes the example in the chapter on risk. It adds:
-
-- Eleven questions on the inherent risk of a bank, and the supervisory tier they point to (chapter 5, Principles of Security Engineering and Risk)
-- A statement of applicability that shows every exclusion still without a reason (chapter 17, Financial Services Security)
-- A plan for closing gaps, where each has an owner, a date and a level to reach (chapter 20, Offensive Security and Assurance)
+CORF Compliance Tool is the work of [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait. [My other tools](https://github.3li.info/)
 
 <br clear="both">
 
 <div dir="rtl">
 
-## عن الأداة والكتاب
+## بالعربية
 
-<a href="https://gulfcyber.3li.info/"><img src="about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
+<!-- film-ar -->
+إذا كنت تقيم أكثر من بنك، فكل تقييم محفوظ وحده من ملف المخاطر إلى التقرير.
 
-أداة لمن يتولى تقييم أكثر من بنك أو شركة مالية وفق إطار المرونة السيبرانية والتشغيلية الصادر عن بنك الكويت المركزي، تحفظ كل تقييم على حدة من ملف المخاطر إلى خطة الفجوات ثم تطبع تقريره.
+**[شرحها](https://github.3li.info/corf-compliance-tool/ar/)**
+<!-- /film-ar -->
 
-الأداة من إعداد [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
+<a href="https://gulfcyber.3li.info/"><img src="about/books-ar.webp" width="280" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
+فصل الحوكمة من كتابي [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/) يشرح هذا الإطار، ومنه أنه يشترط تقييما مستقلا من جهة معتمدة، وهذه الأداة لمن يستعد لذلك مع أكثر من جهة ولا يريد أن يختلط ملف بملف.
 
-تجرب أسئلة التصنيف على بنك خيالي كلما غير البنك المركزي طريقته في تصنيف الجهات، وتصير النتيجة مثالا في فصل إدارة المخاطر.
-
-- أحد عشر سؤالا عن المخاطر الكامنة في البنك، ومنها تقدر فئته الإشرافية (الفصل 3، إدارة المخاطر)
-- بيان قابلية التطبيق، ويظهر فيه كل استثناء لم يكتب سببه (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
-- خطة لسد الفجوات، لكل فجوة فيها مسؤول وموعد ومستوى مطلوب (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
+&rlm;CORF Compliance Tool من عمل [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات في الكويت، و[هذه بقية أدواتي](https://github.3li.info/ar/).
 
 <br clear="both">
 

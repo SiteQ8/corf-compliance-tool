@@ -6,12 +6,12 @@ const db = require('../db/database');
 const { MATURITY_LEVELS } = require('../data/corf-domains');
 const { BASELINES, summarise } = require('../data/scores');
 
-const MAIN = '#5b2333';
-const AMBER = '#ffb35c';
-const INK = '#2a1a1f';
-const SOFT = '#6b5a5f';
-const LINE = '#ddd2cc';
-const PAPER = '#f7f3ef';
+const COVER = '#14271d';
+const MAIN = '#1b6847';
+const INK = '#12231a';
+const SOFT = '#41524a';
+const LINE = '#c7d3cb';
+const PAPER = '#e9eeea';
 
 const LEVEL = MATURITY_LEVELS.map(l => l.label);
 const SHORT = { cyber: 'Cyber', or: 'Operational', tprm: 'Third party' };
@@ -117,9 +117,9 @@ router.get('/pdf', (req, res) => {
     sendAs(res, 'application/pdf', e.entity_name, 'pdf');
     doc.pipe(res);
 
-    doc.rect(0, 0, doc.page.width, 150).fill(MAIN);
+    doc.rect(0, 0, doc.page.width, 150).fill(COVER);
     doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(24).text(latin(e.entity_name), LEFT, 44, { width: 495 });
-    doc.fillColor(AMBER).font('Helvetica').fontSize(12).text(latin(e.name), LEFT, doc.y + 4, { width: 495 });
+    doc.fillColor('#b9cbc0').font('Helvetica').fontSize(12).text(latin(e.name), LEFT, doc.y + 4, { width: 495 });
     doc.fillColor('#ffffff').fontSize(10).text(
       [ENTITY[e.entity_type] || e.entity_type, e.assessor && `assessed by ${latin(e.assessor)}`, `report of ${today()}`].filter(Boolean).join(', '), LEFT, 116, { width: 495 });
     doc.y = 172;
@@ -185,7 +185,8 @@ router.get('/pdf', (req, res) => {
 
 const argb = hex => ({ argb: 'FF' + hex.slice(1).toUpperCase() });
 const fill = hex => ({ type: 'pattern', pattern: 'solid', fgColor: argb(hex) });
-const TINT = { critical: '#f3c6c0', high: '#fbdcc0', medium: '#fff0dc', low: '#e4ede6' };
+const BAD = '#a8241b';
+const WARN = '#80580d';
 
 function sheet(wb, name, columns) {
   const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -265,7 +266,7 @@ router.get('/excel', async (req, res) => {
         evidence: a.evidence || '', notes: a.notes || '', by: a.assessed_by || '', on: (a.assessed_at || '').slice(0, 10),
       });
       if (r.out) row.eachCell(c => { c.font = { color: argb(SOFT) }; });
-      else if (rated && a.maturity_level < 3) row.getCell('level').fill = row.getCell('label').fill = fill('#fbdcc0');
+      else if (rated && a.maturity_level < 3) row.getCell('level').font = row.getCell('label').font = { bold: true, color: argb(WARN) };
     }
     settle(results);
 
@@ -285,7 +286,7 @@ router.get('/excel', async (req, res) => {
           const s = statement[r.sub.id];
           const line = soa.addRow({ baseline: b.name, section: r.sub.section, kind: 'Subdomain', name: r.sub.name,
             applies: r.out ? 'No' : 'Yes', why: s?.justification || (ds?.applicable === 0 ? 'With its domain' : ''), by: s?.approved_by || '' });
-          if (r.out && !s?.justification && ds?.applicable !== 0) line.getCell('why').fill = fill('#fff0dc');
+          if (r.out && !s?.justification && ds?.applicable !== 0) line.getCell('why').border = { left: { style: 'thick', color: argb(WARN) } };
         }
       }
     }
@@ -304,7 +305,7 @@ router.get('/excel', async (req, res) => {
         priority: PRIORITY[g.priority] || g.priority, status: STATUS[g.status] || g.status, owner: g.owner || '', due: g.target_date || '', late: isLate(g) ? 'Late' : '',
         now: g.current_maturity, want: g.target_maturity, pnow: g.current_compliance, pwant: g.target_compliance, notes: [...actions, g.notes].filter(Boolean).join('\n'),
       });
-      if (isOpen(g) && TINT[g.priority]) row.getCell('priority').fill = fill(TINT[g.priority]);
+      if (isOpen(g) && ['critical', 'high'].includes(g.priority)) row.getCell('priority').font = { bold: true, color: argb(g.priority === 'critical' ? BAD : WARN) };
     }
     settle(plan);
 
